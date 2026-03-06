@@ -1,4 +1,4 @@
-#include "gsheet3d/physics/thermal/bulk_steady_thermal.hpp"
+#include "gsheet3d/problems/steady_thermal_problem.hpp"
 
 #include <stdexcept>
 

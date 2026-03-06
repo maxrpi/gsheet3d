@@ -2,7 +2,7 @@
 #include <catch2/catch_approx.hpp>
 #include <mfem.hpp>
 
-#include "gsheet3d/physics/thermal/bulk_steady_thermal.hpp"
+#include "gsheet3d/problems/steady_thermal_problem.hpp"
 #include "gsheet3d/mesh/boundary_discovery.hpp"
 
 
