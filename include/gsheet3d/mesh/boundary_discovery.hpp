@@ -1,17 +1,24 @@
 #pragma once
-#include <vector>
+
 #include "mfem.hpp"
+#include "gsheet3d/core/boundary_enums.hpp"
 
 namespace gsheet3d {
 
-struct ZBoundaryAttrs
+struct BoundaryAttributes
 {
-  mfem::Array<int> zmin; // attributes on z = min plane
-  mfem::Array<int> zmax; // attributes on z = max plane
+  mfem::Array<int> attrs;
 };
 
-// Find boundary attributes whose boundary element centroids lie on z=min or z=max
-// within tolerance. Works for Cartesian meshes and most straight-sided meshes.
-ZBoundaryAttrs find_zmin_zmax_boundary_attributes(const mfem::Mesh& mesh, double tol = 1e-12);
+struct CartesianBoundaries
+{
+  BoundaryAttributes xmin, xmax;
+  BoundaryAttributes ymin, ymax;
+  BoundaryAttributes zmin, zmax;
+};
+
+CartesianBoundaries
+find_cartesian_boundary_planes(const mfem::Mesh& mesh,
+                               double tol = 1e-12);
 
 } // namespace gsheet3d
