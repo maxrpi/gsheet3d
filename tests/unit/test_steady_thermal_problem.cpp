@@ -1,0 +1,136 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include "mfem.hpp"
+
+#include "gsheet3d/bc/bc.hpp"
+#include "gsheet3d/fields/fields.hpp"
+#include "gsheet3d/problems/steady_thermal_problem.hpp"
+#include "gsheet3d/terms/bulk_diffusion_term.hpp"
+
+namespace
+{
+
+double exact_linear_temperature(const mfem::Vector& x)
+{
+  return x[0];
+}
+
+} // namespace
+
+TEST_CASE("SteadyThermalProblem solves 1D linear conduction with Dirichlet BCs",
+          "[steady_thermal][1d][dirichlet]")
+{
+  mfem::Mesh mesh = mfem::Mesh::MakeCartesian1D(10, 1.0);
+
+  REQUIRE(mesh.Dimension() == 1);
+  REQUIRE(mesh.bdr_attributes.Size() >= 2);
+
+  gsheet3d::ScalarField T("T", mesh, 1);
+
+  mfem::ConstantCoefficient kappa(1.0);
+  gsheet3d::BulkDiffusionTerm diffusion(kappa);
+
+  mfem::ConstantCoefficient T_left(0.0);
+  mfem::ConstantCoefficient T_right(1.0);
+
+  gsheet3d::SteadyThermalProblem problem(T);
+  problem.SetRelTol(1e-13);
+  problem.SetMaxIter(500);
+
+  problem.AddTerm(diffusion);
+  problem.AddEssentialBC({{1}, &T_left});
+  problem.AddEssentialBC({{2}, &T_right});
+
+  REQUIRE_NOTHROW(problem.Solve());
+
+  mfem::FunctionCoefficient exact(exact_linear_temperature);
+  const double l2_error = T.X().ComputeL2Error(exact);
+
+  INFO("L2 error = " << l2_error);
+  REQUIRE(l2_error < 1e-8);
+}
+
+
+namespace
+{
+
+double exact_linear_x(const mfem::Vector& x)
+{
+  return x[0];
+}
+
+} // namespace
+
+TEST_CASE("SteadyThermalProblem solves 2D linear conduction with Dirichlet BCs",
+          "[steady_thermal][2d][dirichlet]")
+{
+  mfem::Mesh mesh = mfem::Mesh::MakeCartesian2D(
+      8, 6, mfem::Element::QUADRILATERAL, true, 1.0, 1.0);
+
+  REQUIRE(mesh.Dimension() == 2);
+  REQUIRE(mesh.bdr_attributes.Size() >= 4);
+
+  gsheet3d::ScalarField T("T", mesh, 1);
+
+  mfem::ConstantCoefficient kappa(1.0);
+  gsheet3d::BulkDiffusionTerm diffusion(kappa);
+
+  mfem::ConstantCoefficient T_left(0.0);
+  mfem::ConstantCoefficient T_right(1.0);
+
+  gsheet3d::SteadyThermalProblem problem(T);
+  problem.SetRelTol(1e-12);
+  problem.SetMaxIter(500);
+
+  problem.AddTerm(diffusion);
+
+  // For MFEM Cartesian 2D meshes, boundary attributes are typically:
+  // 1 = bottom, 2 = right, 3 = top, 4 = left
+  problem.AddEssentialBC({{4}, &T_left});
+  problem.AddEssentialBC({{2}, &T_right});
+
+  REQUIRE_NOTHROW(problem.Solve());
+
+  mfem::FunctionCoefficient exact(exact_linear_x);
+  const double l2_error = T.X().ComputeL2Error(exact);
+
+  INFO("2D L2 error = " << l2_error);
+  REQUIRE(l2_error < 1e-8);
+}
+
+TEST_CASE("SteadyThermalProblem solves 3D linear conduction with Dirichlet BCs",
+          "[steady_thermal][3d][dirichlet]")
+{
+  mfem::Mesh mesh = mfem::Mesh::MakeCartesian3D(
+      6, 4, 3, mfem::Element::HEXAHEDRON, 1.0, 1.0, 1.0);
+
+  REQUIRE(mesh.Dimension() == 3);
+  REQUIRE(mesh.bdr_attributes.Size() >= 6);
+
+  gsheet3d::ScalarField T("T", mesh, 1);
+
+  mfem::ConstantCoefficient kappa(1.0);
+  gsheet3d::BulkDiffusionTerm diffusion(kappa);
+
+  mfem::ConstantCoefficient T_left(0.0);
+  mfem::ConstantCoefficient T_right(1.0);
+
+  gsheet3d::SteadyThermalProblem problem(T);
+  problem.SetRelTol(1e-12);
+  problem.SetMaxIter(1000);
+
+  problem.AddTerm(diffusion);
+
+  // For MFEM Cartesian 3D meshes, boundary attributes are typically:
+  // 1 = bottom, 2 = top, 3 = front, 4 = back, 5 = left, 6 = right
+  problem.AddEssentialBC({{5}, &T_left});
+  problem.AddEssentialBC({{6}, &T_right});
+
+  REQUIRE_NOTHROW(problem.Solve());
+
+  mfem::FunctionCoefficient exact(exact_linear_x);
+  const double l2_error = T.X().ComputeL2Error(exact);
+
+  INFO("3D L2 error = " << l2_error);
+  REQUIRE(l2_error < 1e-8);
+}
