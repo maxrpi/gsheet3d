@@ -85,7 +85,7 @@ if (BUILD_TESTING)
   enable_testing()
 
   add_executable(gsheet3d_tests
-    tests/unit/test_bulk_steady_thermal.cpp
+    tests/unit/test_steady_thermal_problem.cpp
     tests/unit/test_material_db.cpp
     tests/unit/test_interface_maps.cpp
     tests/unit/test_membrane_strain.cpp

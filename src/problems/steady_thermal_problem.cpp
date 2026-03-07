@@ -1,77 +1,113 @@
+#include <memory>
 #include "gsheet3d/problems/steady_thermal_problem.hpp"
+#include "gsheet3d/bc/marker_utils.hpp"
 
-#include <stdexcept>
-
-namespace gsheet3d::thermal {
-
-BulkSteadyThermalResult
-solve_bulk_steady_thermal(mfem::Mesh& mesh,
-                          const BulkSteadyThermalConfig& cfg,
-                          const mfem::Array<int>& bdr_z0,
-                          const mfem::Array<int>& bdr_z1)
+namespace gsheet3d
 {
-  if (mesh.Dimension() != 3)
-    throw std::runtime_error("solve_bulk_steady_thermal: expected 3D mesh.");
 
-  auto* fec = new mfem::H1_FECollection(cfg.order, mesh.Dimension());
-  auto* fes = new mfem::FiniteElementSpace(&mesh, fec);
-
-  mfem::GridFunction T(fes);
-  T = 0.0;
-
-  // Essential boundary markers
-  const int nbdr_attr_max = mesh.bdr_attributes.Size() ? mesh.bdr_attributes.Max() : 0;
-  mfem::Array<int> z0_marker(nbdr_attr_max);
-  mfem::Array<int> z1_marker(nbdr_attr_max);
-  mfem::Array<int> ess_bdr(nbdr_attr_max);
-  z0_marker = 0; z1_marker = 0; ess_bdr = 0;
-
-  for (int i = 0; i < bdr_z0.Size(); ++i) { z0_marker[bdr_z0[i]-1] = 1; ess_bdr[bdr_z0[i]-1] = 1; }
-  for (int i = 0; i < bdr_z1.Size(); ++i) { z1_marker[bdr_z1[i]-1] = 1; ess_bdr[bdr_z1[i]-1] = 1; }
-
-  mfem::Array<int> ess_tdof_list;
-  fes->GetEssentialTrueDofs(ess_bdr, ess_tdof_list);
-
-  // Bilinear form: ∫ k ∇T·∇v
-  mfem::ConstantCoefficient kcoef(cfg.k);
-  mfem::BilinearForm a(fes);
-  a.AddDomainIntegrator(new mfem::DiffusionIntegrator(kcoef));
-  a.Assemble();
-
-  // RHS is zero
-  mfem::LinearForm b(fes);
-  b.Assemble();
-
-  // Apply Dirichlet values/marker
-  mfem::ConstantCoefficient T0(cfg.T0);
-  mfem::ConstantCoefficient T1(cfg.T1);
-
-  T.ProjectBdrCoefficient(T0, z0_marker);
-  T.ProjectBdrCoefficient(T1, z1_marker);
-
-  // Form linear system
-  mfem::SparseMatrix A;
-  mfem::Vector X, B;
-  a.FormLinearSystem(ess_tdof_list, T, b, A, X, B);
-
-  // Solve
-  mfem::CGSolver cg;
-  cg.SetRelTol(1e-12);
-  cg.SetAbsTol(0.0);
-  cg.SetMaxIter(500);
-  cg.SetPrintLevel(0);
-
-  mfem::GSSmoother M(A);
-  cg.SetPreconditioner(M);
-  cg.SetOperator(A);
-  cg.Mult(B, X);
-
-  // Recover solution
-  a.RecoverFEMSolution(X, b, T);
-
-  // Return result (note: fec/fes are leaked here; we’ll clean ownership next)
-  BulkSteadyThermalResult out{std::move(T), fes};
-  return out;
+SteadyThermalProblem::SteadyThermalProblem(ScalarField& temperature)
+  : T_(temperature)
+{
 }
 
-} // namespace gsheet3d::thermal
+void SteadyThermalProblem::AddTerm(const BulkDiffusionTerm& term)
+{
+  terms_.push_back(&term);
+}
+
+void SteadyThermalProblem::AddEssentialBC(const ScalarEssentialBC& bc)
+{
+  essential_bcs_.push_back(bc);
+}
+
+void SteadyThermalProblem::AddNaturalBC(const ScalarNaturalBC& bc)
+{
+  natural_bcs_.push_back(bc);
+}
+
+void SteadyThermalProblem::AddRobinBC(const ScalarRobinBC& bc)
+{
+  robin_bcs_.push_back(bc);
+}
+
+void SteadyThermalProblem::Assemble()
+{
+  AssembleForms();
+  BuildEssentialTrueDofs();
+}
+
+void SteadyThermalProblem::AssembleForms()
+{
+  a_ = std::make_unique<mfem::BilinearForm>(&T_.FESpace());
+  b_ = std::make_unique<mfem::LinearForm>(&T_.FESpace());
+
+  for (const auto* term : terms_)
+  {
+    term->AddBilinearFormIntegrators(*a_);
+    term->AddLinearFormIntegrators(*b_);
+  }
+
+  for (const auto& bc : natural_bcs_)
+  {
+    MFEM_VERIFY(bc.value != nullptr, "ScalarNaturalBC.value must not be null.");
+    mfem::Array<int> marker = MakeBoundaryMarker(T_.Mesh(), bc.attributes);
+    b_->AddBoundaryIntegrator(new mfem::BoundaryLFIntegrator(*bc.value), marker);
+  }
+
+  for (const auto& bc : robin_bcs_)
+  {
+    MFEM_VERIFY(bc.alpha != nullptr, "ScalarRobinBC.alpha must not be null.");
+    MFEM_VERIFY(bc.value != nullptr, "ScalarRobinBC.value must not be null.");
+
+    mfem::Array<int> marker = MakeBoundaryMarker(T_.Mesh(), bc.attributes);
+    a_->AddBoundaryIntegrator(new mfem::MassIntegrator(*bc.alpha), marker);
+    b_->AddBoundaryIntegrator(new mfem::BoundaryLFIntegrator(*bc.value), marker);
+  }
+
+  a_->Assemble();
+  b_->Assemble();
+}
+
+void SteadyThermalProblem::BuildEssentialTrueDofs()
+{
+  mfem::Array<int> ess_bdr(T_.Mesh().bdr_attributes.Max());
+  ess_bdr = 0;
+
+  for (const auto& bc : essential_bcs_)
+  {
+    mfem::Array<int> marker = MakeBoundaryMarker(T_.Mesh(), bc.attributes);
+    for (int i = 0; i < ess_bdr.Size(); ++i) {
+      ess_bdr[i] = ess_bdr[i] || marker[i];
+    }
+  }
+
+  T_.FESpace().GetEssentialTrueDofs(ess_bdr, ess_tdof_list_);
+}
+
+void SteadyThermalProblem::Solve()
+{
+  if (!a_ || !b_)
+  {
+    Assemble();
+  }
+
+  for (const auto& bc : essential_bcs_)
+  {
+    MFEM_VERIFY(bc.value != nullptr, "ScalarEssentialBC.value must not be null.");
+    mfem::Array<int> marker = MakeBoundaryMarker(T_.Mesh(), bc.attributes);
+    T_.X().ProjectBdrCoefficient(*bc.value, marker);
+  }
+
+  mfem::OperatorPtr A;
+  mfem::Vector X, B;
+
+  a_->FormLinearSystem(ess_tdof_list_, T_.X(), *b_, A, X, B);
+  auto &A_spmat = dynamic_cast<mfem::SparseMatrix &>(*A);
+  mfem::GSSmoother M(A_spmat);
+  mfem::PCG(*A, M, B, X, print_level_, max_iter_, rel_tol_, abs_tol_);
+
+
+  a_->RecoverFEMSolution(X, *b_, T_.X());
+}
+
+} // namespace gsheet3d
