@@ -17,7 +17,7 @@ double exact_linear_temperature(const mfem::Vector& x)
 
 } // namespace
 
-TEST_CASE("SteadyThermalProblem solves 1D linear conduction with Dirichlet BCs",
+TEST_CASE("SteadyLinearScalarProblem solves 1D linear conduction with Dirichlet BCs",
           "[steady_thermal][1d][dirichlet]")
 {
   mfem::Mesh mesh = mfem::Mesh::MakeCartesian1D(10, 1.0);
@@ -33,7 +33,7 @@ TEST_CASE("SteadyThermalProblem solves 1D linear conduction with Dirichlet BCs",
   mfem::ConstantCoefficient T_left(0.0);
   mfem::ConstantCoefficient T_right(1.0);
 
-  gsheet3d::SteadyThermalProblem problem(T);
+  gsheet3d::SteadyLinearScalarProblem problem(T);
   problem.SetRelTol(1e-13);
   problem.SetMaxIter(500);
 
@@ -61,11 +61,11 @@ double exact_linear_x(const mfem::Vector& x)
 
 } // namespace
 
-TEST_CASE("SteadyThermalProblem solves 2D linear conduction with Dirichlet BCs",
+TEST_CASE("SteadyLinearScalarProblem solves 2D linear conduction with Dirichlet BCs",
           "[steady_thermal][2d][dirichlet]")
 {
   mfem::Mesh mesh = mfem::Mesh::MakeCartesian2D(
-      8, 6, mfem::Element::QUADRILATERAL, true, 1.0, 1.0);
+      10, 10, mfem::Element::QUADRILATERAL, true, 1.0, 1.0);
 
   REQUIRE(mesh.Dimension() == 2);
   REQUIRE(mesh.bdr_attributes.Size() >= 4);
@@ -78,9 +78,9 @@ TEST_CASE("SteadyThermalProblem solves 2D linear conduction with Dirichlet BCs",
   mfem::ConstantCoefficient T_left(0.0);
   mfem::ConstantCoefficient T_right(1.0);
 
-  gsheet3d::SteadyThermalProblem problem(T);
-  problem.SetRelTol(1e-12);
-  problem.SetMaxIter(500);
+  gsheet3d::SteadyLinearScalarProblem problem(T);
+  problem.SetRelTol(1e-16);
+  problem.SetMaxIter(1000);
 
   problem.AddTerm(diffusion);
 
@@ -98,7 +98,7 @@ TEST_CASE("SteadyThermalProblem solves 2D linear conduction with Dirichlet BCs",
   REQUIRE(l2_error < 1e-8);
 }
 
-TEST_CASE("SteadyThermalProblem solves 3D linear conduction with Dirichlet BCs",
+TEST_CASE("SteadyLinearScalarProblem solves 3D linear conduction with Dirichlet BCs",
           "[steady_thermal][3d][dirichlet]")
 {
   mfem::Mesh mesh = mfem::Mesh::MakeCartesian3D(
@@ -115,7 +115,7 @@ TEST_CASE("SteadyThermalProblem solves 3D linear conduction with Dirichlet BCs",
   mfem::ConstantCoefficient T_left(0.0);
   mfem::ConstantCoefficient T_right(1.0);
 
-  gsheet3d::SteadyThermalProblem problem(T);
+  gsheet3d::SteadyLinearScalarProblem problem(T);
   problem.SetRelTol(1e-12);
   problem.SetMaxIter(1000);
 

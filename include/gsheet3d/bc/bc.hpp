@@ -1,7 +1,5 @@
 #pragma once
 
-#include <vector>
-
 #include "mfem.hpp"
 
 namespace gsheet3d
@@ -9,47 +7,71 @@ namespace gsheet3d
 
 struct ScalarEssentialBC
 {
-  std::vector<int> attributes;
+  mfem::Array<int> attributes;
   mfem::Coefficient* value = nullptr;
-};
 
-struct VectorEssentialBC
-{
-  std::vector<int> attributes;
-  mfem::VectorCoefficient* value = nullptr;
+  ScalarEssentialBC() = default;
+
+  ScalarEssentialBC(const mfem::Array<int>& attrs,
+                    mfem::Coefficient* val)
+    : attributes(attrs), value(val)
+  {}
 };
 
 struct ScalarNaturalBC
 {
-  std::vector<int> attributes;
+  mfem::Array<int> attributes;
   mfem::Coefficient* value = nullptr;
+
+  ScalarNaturalBC() = default;
+
+  ScalarNaturalBC(const mfem::Array<int>& attrs,
+                  mfem::Coefficient* val)
+    : attributes(attrs), value(val)
+  {}
+};
+
+struct VectorEssentialBC
+{
+  mfem::Array<int> attributes;
+  mfem::VectorCoefficient* value = nullptr;
+
+  VectorEssentialBC() = default;
+
+  VectorEssentialBC(const mfem::Array<int>& attrs,
+                    mfem::VectorCoefficient* val)
+    : attributes(attrs), value(val)
+  {}
 };
 
 struct VectorNaturalBC
 {
-  std::vector<int> attributes;
+  mfem::Array<int> attributes;
   mfem::VectorCoefficient* value = nullptr;
+
+  VectorNaturalBC() = default;
+
+  VectorNaturalBC(const mfem::Array<int>& attrs,
+                  mfem::VectorCoefficient* val)
+    : attributes(attrs), value(val)
+  {}
 };
 
-//   n · (k grad u) + alpha u = g
-// alpha multiplies the unknown on the boundary
-// value is the prescribed boundary-side source term
-struct ScalarRobinBC
+// Convective thermal BC:
+//   -n · (k grad T) = h (T - T_inf)
+struct ScalarConvectiveBC
 {
-  std::vector<int> attributes;
-  mfem::Coefficient* alpha = nullptr;
-  mfem::Coefficient* value = nullptr;
-};
+  mfem::Array<int> attributes;
+  mfem::Coefficient* h = nullptr;
+  mfem::Coefficient* T_inf = nullptr;
 
-// Robin for vector problems, written componentwise in the simplest form
-//   (flux-like term) + alpha u = g
-//
-// This assumes a scalar alpha applied identically to each component.
-struct VectorRobinBC
-{
-  std::vector<int> attributes;
-  mfem::Coefficient* alpha = nullptr;
-  mfem::VectorCoefficient* value = nullptr;
+  ScalarConvectiveBC() = default;
+
+  ScalarConvectiveBC(const mfem::Array<int>& attrs,
+                     mfem::Coefficient* h_,
+                     mfem::Coefficient* T_inf_)
+    : attributes(attrs), h(h_), T_inf(T_inf_)
+  {}
 };
 
 } // namespace gsheet3d

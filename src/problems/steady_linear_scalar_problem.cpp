@@ -5,38 +5,38 @@
 namespace gsheet3d
 {
 
-SteadyThermalProblem::SteadyThermalProblem(ScalarField& temperature)
+SteadyLinearScalarProblem::SteadyLinearScalarProblem(ScalarField& temperature)
   : T_(temperature)
 {
 }
 
-void SteadyThermalProblem::AddTerm(const BulkDiffusionTerm& term)
+void SteadyLinearScalarProblem::AddTerm(const BulkDiffusionTerm& term)
 {
   terms_.push_back(&term);
 }
 
-void SteadyThermalProblem::AddEssentialBC(const ScalarEssentialBC& bc)
+void SteadyLinearScalarProblem::AddEssentialBC(const ScalarEssentialBC& bc)
 {
   essential_bcs_.push_back(bc);
 }
 
-void SteadyThermalProblem::AddNaturalBC(const ScalarNaturalBC& bc)
+void SteadyLinearScalarProblem::AddNaturalBC(const ScalarNaturalBC& bc)
 {
   natural_bcs_.push_back(bc);
 }
 
-void SteadyThermalProblem::AddRobinBC(const ScalarRobinBC& bc)
+void SteadyLinearScalarProblem::AddConvectiveBC(const ScalarConvectiveBC& bc)
 {
-  robin_bcs_.push_back(bc);
+  convective_bcs_.push_back(bc);
 }
 
-void SteadyThermalProblem::Assemble()
+void SteadyLinearScalarProblem::Assemble()
 {
   AssembleForms();
   BuildEssentialTrueDofs();
 }
 
-void SteadyThermalProblem::AssembleForms()
+void SteadyLinearScalarProblem::AssembleForms()
 {
   a_ = std::make_unique<mfem::BilinearForm>(&T_.FESpace());
   b_ = std::make_unique<mfem::LinearForm>(&T_.FESpace());
@@ -54,10 +54,10 @@ void SteadyThermalProblem::AssembleForms()
     b_->AddBoundaryIntegrator(new mfem::BoundaryLFIntegrator(*bc.value), marker);
   }
 
-  for (const auto& bc : robin_bcs_)
+  for (const auto& bc : convective_bcs_)
   {
-    MFEM_VERIFY(bc.alpha != nullptr, "ScalarRobinBC.alpha must not be null.");
-    MFEM_VERIFY(bc.value != nullptr, "ScalarRobinBC.value must not be null.");
+    MFEM_VERIFY(bc.h != nullptr, "ScalarConvectiveBC.h must not be null.");
+    MFEM_VERIFY(bc.T_inf != nullptr, "ScalarConvectiveBC.T_inf must not be null.");
 
     mfem::Array<int> marker = MakeBoundaryMarker(T_.Mesh(), bc.attributes);
     a_->AddBoundaryIntegrator(new mfem::MassIntegrator(*bc.alpha), marker);
@@ -68,7 +68,7 @@ void SteadyThermalProblem::AssembleForms()
   b_->Assemble();
 }
 
-void SteadyThermalProblem::BuildEssentialTrueDofs()
+void SteadyLinearScalarProblem::BuildEssentialTrueDofs()
 {
   mfem::Array<int> ess_bdr(T_.Mesh().bdr_attributes.Max());
   ess_bdr = 0;
@@ -84,7 +84,7 @@ void SteadyThermalProblem::BuildEssentialTrueDofs()
   T_.FESpace().GetEssentialTrueDofs(ess_bdr, ess_tdof_list_);
 }
 
-void SteadyThermalProblem::Solve()
+void SteadyLinearScalarProblem::Solve()
 {
   if (!a_ || !b_)
   {

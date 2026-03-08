@@ -13,16 +13,16 @@
 namespace gsheet3d
 {
 
-class SteadyThermalProblem : public Problem
+class SteadyLinearScalarProblem : public Problem
 {
 public:
-  explicit SteadyThermalProblem(ScalarField& temperature);
+  explicit SteadyLinearScalarProblem(ScalarField& temperature);
 
   void AddTerm(const BulkDiffusionTerm& term);
 
   void AddEssentialBC(const ScalarEssentialBC& bc);
   void AddNaturalBC(const ScalarNaturalBC& bc);
-  void AddRobinBC(const ScalarRobinBC& bc);
+  void AddConvectiveBC(const ScalarConvectiveBC& bc);
 
   void SetRelTol(double rtol) { rel_tol_ = rtol; }
   void SetAbsTol(double atol) { abs_tol_ = atol; }
@@ -43,10 +43,11 @@ private:
   std::vector<const BulkDiffusionTerm*> terms_;
   std::vector<ScalarEssentialBC> essential_bcs_;
   std::vector<ScalarNaturalBC> natural_bcs_;
-  std::vector<ScalarRobinBC> robin_bcs_;
+  std::vector<ScalarConvectiveBC> convective_bcs_;
 
   std::unique_ptr<mfem::BilinearForm> a_;
   std::unique_ptr<mfem::LinearForm> b_;
+  std::vector<std::unique_ptr<mfem::Coefficient>> assembly_coefficients_;
 
   mfem::Array<int> ess_tdof_list_;
 

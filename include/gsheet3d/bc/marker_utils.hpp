@@ -9,7 +9,7 @@ namespace gsheet3d
 {
 
 inline mfem::Array<int>
-MakeBoundaryMarker(const mfem::Mesh& mesh, const std::vector<int>& attributes)
+MakeBoundaryMarker(const mfem::Mesh& mesh, const mfem::Array<int>& attributes)
 {
   mfem::Array<int> marker(mesh.bdr_attributes.Max());
   marker = 0;
@@ -27,7 +27,7 @@ MakeBoundaryMarker(const mfem::Mesh& mesh, const std::vector<int>& attributes)
 }
 
 inline mfem::Array<int>
-MakeDomainMarker(const mfem::Mesh& mesh, const std::vector<int>& attributes)
+MakeDomainMarker(const mfem::Mesh& mesh, const mfem::Array<int>& attributes)
 {
   mfem::Array<int> marker(mesh.attributes.Max());
   marker = 0;

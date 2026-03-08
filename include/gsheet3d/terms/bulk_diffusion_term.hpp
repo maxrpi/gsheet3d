@@ -4,6 +4,7 @@
 
 #include "mfem.hpp"
 #include "gsheet3d/bc/marker_utils.hpp"
+#include "gsheet3d/bc/marker_utils.hpp"
 
 namespace gsheet3d
 {
@@ -15,14 +16,14 @@ struct BulkDiffusionTerm
   {}
 
   BulkDiffusionTerm(mfem::Coefficient& conductivity_,
-                    const std::vector<int>& attributes_)
+                    const mfem::Array<int>& attributes_)
     : conductivity(conductivity_),
       attributes(attributes_)
   {}
 
   BulkDiffusionTerm(mfem::Coefficient& conductivity_,
                     mfem::Coefficient& source_,
-                    const std::vector<int>& attributes_ = {})
+                    const mfem::Array<int>& attributes_ = {})
     : conductivity(conductivity_),
       source(&source_),
       attributes(attributes_)
@@ -30,7 +31,7 @@ struct BulkDiffusionTerm
 
   void AddBilinearFormIntegrators(mfem::BilinearForm& a) const
   {
-    if (attributes.empty())
+    if (attributes.IsEmpty())
     {
       a.AddDomainIntegrator(new mfem::DiffusionIntegrator(conductivity));
     }
@@ -49,7 +50,7 @@ struct BulkDiffusionTerm
       return;
     }
 
-    if (attributes.empty())
+    if (attributes.IsEmpty())
     {
       b.AddDomainIntegrator(new mfem::DomainLFIntegrator(*source));
     }
@@ -63,7 +64,7 @@ struct BulkDiffusionTerm
 
   mfem::Coefficient& conductivity;
   mfem::Coefficient* source = nullptr;
-  std::vector<int> attributes;
+  mfem::Array<int> attributes;
 };
 
 } // namespace gsheet3d
