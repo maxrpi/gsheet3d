@@ -1,5 +1,5 @@
 #include <memory>
-#include "gsheet3d/problems/steady_thermal_problem.hpp"
+#include "gsheet3d/problems/steady_linear_scalar_problem.hpp"
 #include "gsheet3d/bc/marker_utils.hpp"
 
 namespace gsheet3d
@@ -38,6 +38,8 @@ void SteadyLinearScalarProblem::Assemble()
 
 void SteadyLinearScalarProblem::AssembleForms()
 {
+  assembly_coefficients_.clear(); // In case of multiple calls to AssembleForms()
+
   a_ = std::make_unique<mfem::BilinearForm>(&T_.FESpace());
   b_ = std::make_unique<mfem::LinearForm>(&T_.FESpace());
 
@@ -50,7 +52,8 @@ void SteadyLinearScalarProblem::AssembleForms()
   for (const auto& bc : natural_bcs_)
   {
     MFEM_VERIFY(bc.value != nullptr, "ScalarNaturalBC.value must not be null.");
-    mfem::Array<int> marker = MakeBoundaryMarker(T_.Mesh(), bc.attributes);
+    auto marker = std::make_unique<mfem::Array<int>(MakeBoundaryMarker(T_.Mesh(), bc.attributes));
+    assembly_markers_.push_back(std::move(marker));
     b_->AddBoundaryIntegrator(new mfem::BoundaryLFIntegrator(*bc.value), marker);
   }
 
@@ -59,9 +62,12 @@ void SteadyLinearScalarProblem::AssembleForms()
     MFEM_VERIFY(bc.h != nullptr, "ScalarConvectiveBC.h must not be null.");
     MFEM_VERIFY(bc.T_inf != nullptr, "ScalarConvectiveBC.T_inf must not be null.");
 
-    mfem::Array<int> marker = MakeBoundaryMarker(T_.Mesh(), bc.attributes);
-    a_->AddBoundaryIntegrator(new mfem::MassIntegrator(*bc.alpha), marker);
-    b_->AddBoundaryIntegrator(new mfem::BoundaryLFIntegrator(*bc.value), marker);
+    auto marker = std::make_unique<mfem::Array<int>(MakeBoundaryMarker(T_.Mesh(), bc.attributes));
+    assembly_markers_.push_back(std::move(marker));
+    a_->AddBoundaryIntegrator(new mfem::MassIntegrator(*bc.h), marker);
+    auto h_Tinf = std::make_unique<mfem::ProductCoefficient>(*bc.h, *bc.T_inf);
+    b_->AddBoundaryIntegrator(new mfem::BoundaryLFIntegrator(*h_Tinf), marker);
+    assembly_coefficients_.push_back(std::move(h_Tinf));
   }
 
   a_->Assemble();

@@ -26,8 +26,8 @@ inline mfem::Array<int> make_mfem_array(std::initializer_list<int> attrs)
 
 inline mfem::Array<int> make_mfem_array(const std::vector<int>& attrs)
 {
-  mfem::Array<int> out;
-  out.Assign(attrs.data(), static_cast<int>(attrs.size()));
+  mfem::Array<int> out(static_cast<int>(attrs.size()));
+  out.Assign(attrs.data());
   return out;
 }
 

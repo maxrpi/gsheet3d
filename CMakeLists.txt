@@ -38,7 +38,7 @@ add_library(gsheet3d_lib
   src/mesh/interface_extractor.cpp
   src/mesh/boundary_discovery.cpp
   src/mesh/mesh_io.cpp
-  src/problems/steady_thermal_problem.cpp
+  src/problems/steady_linear_scalar_problem.cpp
 )
 
 target_include_directories(gsheet3d_lib

@@ -48,6 +48,7 @@ private:
   std::unique_ptr<mfem::BilinearForm> a_;
   std::unique_ptr<mfem::LinearForm> b_;
   std::vector<std::unique_ptr<mfem::Coefficient>> assembly_coefficients_;
+  std::vector<std::unique_ptr<mfem::Coefficient>> assembly_markers_;
 
   mfem::Array<int> ess_tdof_list_;
 
