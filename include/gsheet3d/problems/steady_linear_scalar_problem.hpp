@@ -22,7 +22,7 @@ public:
 
   void AddEssentialBC(const ScalarEssentialBC& bc);
   void AddNaturalBC(const ScalarNaturalBC& bc);
-  void AddConvectiveBC(const ScalarConvectiveBC& bc);
+  void AddConvectiveBC(ScalarConvectiveBC& bc);
 
   void SetRelTol(double rtol) { rel_tol_ = rtol; }
   void SetAbsTol(double atol) { abs_tol_ = atol; }
@@ -47,8 +47,6 @@ private:
 
   std::unique_ptr<mfem::BilinearForm> a_;
   std::unique_ptr<mfem::LinearForm> b_;
-  std::vector<std::unique_ptr<mfem::Coefficient>> assembly_coefficients_;
-  std::vector<std::unique_ptr<mfem::Coefficient>> assembly_markers_;
 
   mfem::Array<int> ess_tdof_list_;
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mfem.hpp"
+#include "gsheet3d/bc/marker_utils.hpp"
 
 namespace gsheet3d
 {
@@ -9,52 +10,48 @@ struct ScalarEssentialBC
 {
   mfem::Array<int> attributes;
   mfem::Coefficient* value = nullptr;
+  mfem::Array<int> marker;
 
-  ScalarEssentialBC() = default;
-
-  ScalarEssentialBC(const mfem::Array<int>& attrs,
+  ScalarEssentialBC(const mfem::Mesh& mesh, const mfem::Array<int>& attrs,
                     mfem::Coefficient* val)
-    : attributes(attrs), value(val)
-  {}
+    : attributes(attrs), value(val), marker(MakeBoundaryMarker(mesh, attributes))
+  { }
 };
 
 struct ScalarNaturalBC
 {
   mfem::Array<int> attributes;
   mfem::Coefficient* value = nullptr;
+  mfem::Array<int> marker;
 
-  ScalarNaturalBC() = default;
-
-  ScalarNaturalBC(const mfem::Array<int>& attrs,
+  ScalarNaturalBC(const mfem::Mesh& mesh, const mfem::Array<int>& attrs,
                   mfem::Coefficient* val)
-    : attributes(attrs), value(val)
-  {}
+    : attributes(attrs), value(val), marker(MakeBoundaryMarker(mesh, attributes))
+  { }
 };
 
 struct VectorEssentialBC
 {
   mfem::Array<int> attributes;
   mfem::VectorCoefficient* value = nullptr;
+  mfem::Array<int> marker;
 
-  VectorEssentialBC() = default;
-
-  VectorEssentialBC(const mfem::Array<int>& attrs,
+  VectorEssentialBC(const mfem::Mesh& mesh, const mfem::Array<int>& attrs,
                     mfem::VectorCoefficient* val)
-    : attributes(attrs), value(val)
-  {}
+    : attributes(attrs), value(val), marker(MakeBoundaryMarker(mesh, attributes))
+  { }
 };
 
 struct VectorNaturalBC
 {
   mfem::Array<int> attributes;
   mfem::VectorCoefficient* value = nullptr;
+  mfem::Array<int> marker;
 
-  VectorNaturalBC() = default;
-
-  VectorNaturalBC(const mfem::Array<int>& attrs,
+  VectorNaturalBC(const mfem::Mesh& mesh, const mfem::Array<int>& attrs,
                   mfem::VectorCoefficient* val)
-    : attributes(attrs), value(val)
-  {}
+    : attributes(attrs), value(val), marker(MakeBoundaryMarker(mesh, attributes))
+  { }
 };
 
 // Convective thermal BC:
@@ -64,14 +61,24 @@ struct ScalarConvectiveBC
   mfem::Array<int> attributes;
   mfem::Coefficient* h = nullptr;
   mfem::Coefficient* T_inf = nullptr;
+  std::unique_ptr<mfem::ProductCoefficient> h_Tinf;
+  mfem::Array<int> marker;
 
-  ScalarConvectiveBC() = default;
+  ScalarConvectiveBC(const mfem::Mesh& mesh,
+                    const mfem::Array<int>& attrs,
+                    mfem::Coefficient* h_,
+                    mfem::Coefficient* T_inf_)
+    : attributes(attrs),
+      h(h_),
+      T_inf(T_inf_),
+      h_Tinf(std::make_unique<mfem::ProductCoefficient>(*h_, *T_inf_)),
+      marker(MakeBoundaryMarker(mesh, attributes))
+  {
+  }
 
-  ScalarConvectiveBC(const mfem::Array<int>& attrs,
-                     mfem::Coefficient* h_,
-                     mfem::Coefficient* T_inf_)
-    : attributes(attrs), h(h_), T_inf(T_inf_)
-  {}
+  ScalarConvectiveBC(const ScalarConvectiveBC&) = delete;
+  ScalarConvectiveBC& operator=(const ScalarConvectiveBC&) = delete;
+  ScalarConvectiveBC(ScalarConvectiveBC&&) = default;
+  ScalarConvectiveBC& operator=(ScalarConvectiveBC&&) = default;
 };
-
 } // namespace gsheet3d

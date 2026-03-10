@@ -10,6 +10,7 @@ public:
 
   virtual void Assemble() = 0;
   virtual void Solve() = 0;
+
 };
 
 } // namespace gsheet3d

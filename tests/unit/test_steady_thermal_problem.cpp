@@ -8,6 +8,7 @@
 #include "gsheet3d/mesh/boundary_discovery.hpp"
 #include "gsheet3d/problems/steady_linear_scalar_problem.hpp"
 #include "gsheet3d/terms/bulk_diffusion_term.hpp"
+#include "gsheet3d/utilities/io_utils.cpp"
 
 namespace
 {
@@ -40,8 +41,8 @@ TEST_CASE("SteadyLinearScalarProblem solves 1D linear conduction with Dirichlet 
   problem.SetMaxIter(500);
 
   problem.AddTerm(diffusion);
-  problem.AddEssentialBC(gsheet3d::ScalarEssentialBC(gsheet3d::make_mfem_array({1}), &T_left));
-  problem.AddEssentialBC(gsheet3d::ScalarEssentialBC(gsheet3d::make_mfem_array({2}), &T_right));
+  problem.AddEssentialBC(gsheet3d::ScalarEssentialBC(mesh, gsheet3d::make_mfem_array({1}), &T_left));
+  problem.AddEssentialBC(gsheet3d::ScalarEssentialBC(mesh, gsheet3d::make_mfem_array({2}), &T_right));
 
   REQUIRE_NOTHROW(problem.Solve());
 
@@ -88,8 +89,8 @@ TEST_CASE("SteadyLinearScalarProblem solves 2D linear conduction with Dirichlet 
 
   // For MFEM Cartesian 2D meshes, boundary attributes are typically:
   // 1 = bottom, 2 = right, 3 = top, 4 = left
-  problem.AddEssentialBC(gsheet3d::ScalarEssentialBC(gsheet3d::make_mfem_array({4}), &T_left));
-  problem.AddEssentialBC(gsheet3d::ScalarEssentialBC(gsheet3d::make_mfem_array({2}), &T_right));
+  problem.AddEssentialBC(gsheet3d::ScalarEssentialBC(mesh, gsheet3d::make_mfem_array({4}), &T_left));
+  problem.AddEssentialBC(gsheet3d::ScalarEssentialBC(mesh, gsheet3d::make_mfem_array({2}), &T_right));
 
   REQUIRE_NOTHROW(problem.Solve());
 
@@ -125,8 +126,8 @@ TEST_CASE("SteadyLinearScalarProblem solves 3D linear conduction with Dirichlet 
 
   auto planes = gsheet3d::find_cartesian_boundary_planes(mesh, 1.0e-10);
 
-  problem.AddEssentialBC(gsheet3d::ScalarEssentialBC(planes.xmin.attrs, &T_xmin));
-  problem.AddEssentialBC(gsheet3d::ScalarEssentialBC(planes.xmax.attrs, &T_xmax));
+  problem.AddEssentialBC(gsheet3d::ScalarEssentialBC(mesh, planes.xmin.attrs, &T_xmin));
+  problem.AddEssentialBC(gsheet3d::ScalarEssentialBC(mesh, planes.xmax.attrs, &T_xmax));
 
   REQUIRE_NOTHROW(problem.Solve());
 
@@ -165,10 +166,11 @@ TEST_CASE("SteadyLinearScalarProblem solves 3D linear conduction with Dirichlet 
 
   auto planes = gsheet3d::find_cartesian_boundary_planes(mesh, 1.0e-10);
 
-  problem.AddEssentialBC(gsheet3d::ScalarEssentialBC(planes.xmin.attrs, &T_xmin));
-  problem.AddNaturalBC(gsheet3d::ScalarNaturalBC(planes.xmax.attrs, &q_xmax));
+  problem.AddEssentialBC(gsheet3d::ScalarEssentialBC(mesh, planes.xmin.attrs, &T_xmin));
+  problem.AddNaturalBC(gsheet3d::ScalarNaturalBC(mesh, planes.xmax.attrs, &q_xmax));
 
   REQUIRE_NOTHROW(problem.Solve());
+  gsheet3d::dump_slice_csv(mesh, T.X(), 0.5, 20, 20, "debug_slice.csv");
 
   mfem::FunctionCoefficient exact(exact_linear_x);
   const double l2_error = T.X().ComputeL2Error(exact);
