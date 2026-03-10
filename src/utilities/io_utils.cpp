@@ -9,41 +9,48 @@ void dump_slice_csv(const mfem::Mesh &mesh,
                     int nx,
                     int ny,
                     const std::string &filename)
+{ };
+
+
+void dump_cartesian_nodal_xline_csv(const mfem::GridFunction& gf,
+                                    int nx_elem,
+                                    int ny_elem,
+                                    int nz_elem,
+                                    int jy,
+                                    int kz,
+                                    const std::string& filename)
 {
-    std::ofstream out(filename);
+  const int nx = nx_elem + 1;
+  const int ny = ny_elem + 1;
+  const int nz = nz_elem + 1;
 
-    mfem::Vector x(3);
+  if (jy < 0 || jy >= ny || kz < 0 || kz >= nz)
+  {
+    throw std::runtime_error("index out of range in dump_cartesian_nodal_xline_csv");
+  }
 
-    for (int j = 0; j < ny; j++)
-    {
-        double y = (double)j / (ny - 1);
+  mfem::Vector nodal_vals;
+  gf.GetNodalValues(nodal_vals);
 
-        for (int i = 0; i < nx; i++)
-        {
-            double xcoord = (double)i / (nx - 1);
+  if (nodal_vals.Size() != nx * ny * nz)
+  {
+    throw std::runtime_error(
+        "Unexpected nodal value count. This helper assumes a structured H1 nodal layout.");
+  }
 
-            x[0] = xcoord;
-            x[1] = y;
-            x[2] = zslice;
+  std::ofstream out(filename);
+  if (!out)
+  {
+    throw std::runtime_error("Could not open output file: " + filename);
+  }
 
-            int el = mesh.FindElement(x);
-
-            double val = 0.0;
-            if (el >= 0)
-            {
-                mfem::ElementTransformation *T = mesh.GetElementTransformation(el);
-
-                mfem::IntegrationPoint ip;
-                T->TransformBack(x, ip);
-
-                val = gf.GetValue(el, ip);
-            }
-
-            out << val;
-            if (i < nx - 1) out << ",";
-        }
-        out << "\n";
-    }
+  out << "x,T\n";
+  for (int i = 0; i < nx; ++i)
+  {
+    const int idx = i + nx * (jy + ny * kz);
+    const double x = static_cast<double>(i) / nx_elem;
+    out << x << "," << nodal_vals(idx) << "\n";
+  }
 }
 
 } //namespace gsheet3d

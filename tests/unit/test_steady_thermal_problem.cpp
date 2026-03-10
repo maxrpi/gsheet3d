@@ -8,7 +8,7 @@
 #include "gsheet3d/mesh/boundary_discovery.hpp"
 #include "gsheet3d/problems/steady_linear_scalar_problem.hpp"
 #include "gsheet3d/terms/bulk_diffusion_term.hpp"
-#include "gsheet3d/utilities/io_utils.cpp"
+#include "gsheet3d/utilities/io_utils.hpp"
 
 namespace
 {
@@ -152,11 +152,11 @@ TEST_CASE("SteadyLinearScalarProblem solves 3D linear conduction with Dirichlet 
   mfem::ConstantCoefficient kappa(1.0);
   gsheet3d::BulkDiffusionTerm diffusion(kappa);
 
-  mfem::ConstantCoefficient T_xmin(0.0);
 
-  // For exact solution T = x and convention -n·(k∇T) = q,
-  // on x = 1 we have q = -1.
-  mfem::ConstantCoefficient q_xmax(-1.0);
+  // Sign convention for BC is positive values increase the field in the domain.
+  // + == stuff go in. - == stuff come out.
+  mfem::ConstantCoefficient q_xmin(1.0);
+  mfem::ConstantCoefficient T_xmax(0.0);
 
   gsheet3d::SteadyLinearScalarProblem problem(T);
   problem.SetRelTol(1e-16);
@@ -166,11 +166,11 @@ TEST_CASE("SteadyLinearScalarProblem solves 3D linear conduction with Dirichlet 
 
   auto planes = gsheet3d::find_cartesian_boundary_planes(mesh, 1.0e-10);
 
-  problem.AddEssentialBC(gsheet3d::ScalarEssentialBC(mesh, planes.xmin.attrs, &T_xmin));
-  problem.AddNaturalBC(gsheet3d::ScalarNaturalBC(mesh, planes.xmax.attrs, &q_xmax));
+  problem.AddNaturalBC(gsheet3d::ScalarNaturalBC(mesh, planes.xmax.attrs, &q_xmin));
+  problem.AddEssentialBC(gsheet3d::ScalarEssentialBC(mesh, planes.xmin.attrs, &T_xmax));
 
   REQUIRE_NOTHROW(problem.Solve());
-  gsheet3d::dump_slice_csv(mesh, T.X(), 0.5, 20, 20, "debug_slice.csv");
+  gsheet3d::dump_cartesian_nodal_xline_csv(T.X(), 6, 4, 3, 2, 1, "debug_xline.csv");
 
   mfem::FunctionCoefficient exact(exact_linear_x);
   const double l2_error = T.X().ComputeL2Error(exact);

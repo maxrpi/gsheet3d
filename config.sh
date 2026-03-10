@@ -9,7 +9,7 @@ fi
 
 BUILD_TESTS=$([[ "$BUILD_TYPE" == "Debug" ]] && echo ON || echo OFF)
 
-#module load gcc/12.3.0-iil3lno  mpich/4.1.1-xpoyz4t  cmake/3.26.3-xxgzxlv pumi catch2
+module load gcc/12.3.0-iil3lno  mpich/4.1.1-xpoyz4t  cmake/3.26.3-xxgzxlv pumi catch2
 
 mkdir -p build
 
@@ -17,5 +17,5 @@ cmake -S . -B build \
  --log-level=VERBOSE \
  -DCMAKE_BUILD_TYPE=${BUILD_TESTS} \
  -DBUILD_TESTING=ON \
- -DMFEM_ROOT=/home/maxim/externals/ \
- -DCMAKE_PREFIX_PATH="/home/maxim/externals/mp-units/2.5.0;/home/maxim/externals/" 
+ -DMFEM_ROOT=/users/bloomm2/externals/ \
+ -DCMAKE_PREFIX_PATH="/users/bloomm2/externals/mp-units/2.5.0;/users/bloomm2/externals/" 
