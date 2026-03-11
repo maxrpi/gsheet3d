@@ -25,7 +25,7 @@ void SteadyLinearScalarProblem::AddNaturalBC(const ScalarNaturalBC& bc)
   natural_bcs_.push_back(bc);
 }
 
-void SteadyLinearScalarProblem::AddConvectiveBC(ScalarConvectiveBC& bc)
+void SteadyLinearScalarProblem::AddConvectiveBC(ScalarConvectiveBC&& bc)
 {
   convective_bcs_.push_back(std::move(bc));
 }

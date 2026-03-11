@@ -22,7 +22,7 @@ public:
 
   void AddEssentialBC(const ScalarEssentialBC& bc);
   void AddNaturalBC(const ScalarNaturalBC& bc);
-  void AddConvectiveBC(ScalarConvectiveBC& bc);
+  void AddConvectiveBC(ScalarConvectiveBC&& bc); // ScalarConvectiveBC contains unique_ptr
 
   void SetRelTol(double rtol) { rel_tol_ = rtol; }
   void SetAbsTol(double atol) { abs_tol_ = atol; }

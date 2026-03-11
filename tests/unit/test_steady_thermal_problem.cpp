@@ -155,8 +155,8 @@ TEST_CASE("SteadyLinearScalarProblem solves 3D linear conduction with Dirichlet 
 
   // Sign convention for BC is positive values increase the field in the domain.
   // + == stuff go in. - == stuff come out.
-  mfem::ConstantCoefficient q_xmin(1.0);
-  mfem::ConstantCoefficient T_xmax(0.0);
+  mfem::ConstantCoefficient q_xmax(1.0);
+  mfem::ConstantCoefficient T_xmin(0.0);
 
   gsheet3d::SteadyLinearScalarProblem problem(T);
   problem.SetRelTol(1e-16);
@@ -166,8 +166,8 @@ TEST_CASE("SteadyLinearScalarProblem solves 3D linear conduction with Dirichlet 
 
   auto planes = gsheet3d::find_cartesian_boundary_planes(mesh, 1.0e-10);
 
-  problem.AddNaturalBC(gsheet3d::ScalarNaturalBC(mesh, planes.xmax.attrs, &q_xmin));
-  problem.AddEssentialBC(gsheet3d::ScalarEssentialBC(mesh, planes.xmin.attrs, &T_xmax));
+  problem.AddNaturalBC(gsheet3d::ScalarNaturalBC(mesh, planes.xmax.attrs, &q_xmax));
+  problem.AddEssentialBC(gsheet3d::ScalarEssentialBC(mesh, planes.xmin.attrs, &T_xmin));
 
   REQUIRE_NOTHROW(problem.Solve());
   gsheet3d::dump_cartesian_nodal_xline_csv(T.X(), 6, 4, 3, 2, 1, "debug_xline.csv");
@@ -176,5 +176,51 @@ TEST_CASE("SteadyLinearScalarProblem solves 3D linear conduction with Dirichlet 
   const double l2_error = T.X().ComputeL2Error(exact);
 
   INFO("3D mixed Dirichlet/Neumann L2 error = " << l2_error);
+  REQUIRE(l2_error < 1e-8);
+}
+
+
+TEST_CASE("SteadyLinearScalarProblem solves 3D linear conduction with Dirichlet and convective BCs",
+          "[steady_linear_scalar][3d][convective]")
+{
+  mfem::Mesh mesh = mfem::Mesh::MakeCartesian3D(
+      6, 4, 3, mfem::Element::HEXAHEDRON, 1.0, 1.0, 1.0);
+
+  REQUIRE(mesh.Dimension() == 3);
+  REQUIRE(mesh.bdr_attributes.Size() >= 6);
+
+  gsheet3d::ScalarField T("T", mesh, 1);
+
+  mfem::ConstantCoefficient kappa(1.0);
+  gsheet3d::BulkDiffusionTerm diffusion(kappa);
+
+  mfem::ConstantCoefficient T_xmin(0.0);
+
+  // Convective BC at x = 1:
+  //   k grad(T)·n = h (T_inf - T)
+  // With k = 1, h = 1, T_inf = 2, and T(0)=0,
+  // the exact solution is T(x) = x.
+  mfem::ConstantCoefficient h(1.0);
+  mfem::ConstantCoefficient T_inf(2.0);
+
+  gsheet3d::SteadyLinearScalarProblem problem(T);
+  problem.SetRelTol(1e-16);
+  problem.SetMaxIter(1000);
+
+  problem.AddTerm(diffusion);
+
+  auto planes = gsheet3d::find_cartesian_boundary_planes(mesh, 1.0e-10);
+
+  problem.AddEssentialBC(gsheet3d::ScalarEssentialBC(mesh, planes.xmin.attrs, &T_xmin));
+  problem.AddConvectiveBC(gsheet3d::ScalarConvectiveBC(mesh, planes.xmax.attrs, &h, &T_inf));
+
+  REQUIRE_NOTHROW(problem.Solve());
+
+  gsheet3d::dump_cartesian_nodal_xline_csv(T.X(), 6, 4, 3, 2, 1, "debug_xline_convective.csv");
+
+  mfem::FunctionCoefficient exact(exact_linear_x);
+  const double l2_error = T.X().ComputeL2Error(exact);
+
+  INFO("3D mixed Dirichlet/convective L2 error = " << l2_error);
   REQUIRE(l2_error < 1e-8);
 }

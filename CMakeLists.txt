@@ -21,7 +21,15 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # ---- Dependencies -------------------------------------------------------------
 #find_package(MPI REQUIRED COMPONENTS CXX)
 find_package(MFEM REQUIRED CONFIG)
-find_package(SCOREC CONFIG REQUIRED) 
+set(SCOREC_MODULES)
+if (ENABLE_SCOREC)
+  find_package(SCOREC CONFIG REQUIRED)
+  list(APPEND SCOREC_MODULES
+    SCOREC::gmi
+    SCOREC::apf
+    SCOREC::ma
+  )
+endif()
 
 # mp-units: header-only; package name varies by install.
 find_package(mp-units REQUIRED CONFIG)
@@ -52,10 +60,8 @@ target_link_libraries(gsheet3d_lib
   PUBLIC
     #MPI::MPI_CXX
     mfem
-    SCOREC::gmi
-    SCOREC::apf
-    SCOREC::ma
     mp-units::mp-units
+    ${SCOREC_MODULES}
 )
 
 if (GSHEET3D_ENABLE_OPENMP)
