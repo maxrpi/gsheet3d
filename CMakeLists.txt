@@ -47,6 +47,7 @@ add_library(gsheet3d_lib
   src/mesh/boundary_discovery.cpp
   src/mesh/mesh_io.cpp
   src/problems/steady_linear_scalar_problem.cpp
+  src/problems/steady_linear_vector_problem.cpp
   src/utilities/io_utils.cpp
 )
 
@@ -92,10 +93,11 @@ if (BUILD_TESTING)
   enable_testing()
 
   add_executable(gsheet3d_tests
-    tests/unit/test_steady_thermal_problem.cpp
     tests/unit/test_material_db.cpp
     tests/unit/test_interface_maps.cpp
     tests/unit/test_membrane_strain.cpp
+    tests/unit/test_steady_elastic_problem.cpp
+    tests/unit/test_steady_thermal_problem.cpp
   )
 
   target_link_libraries(gsheet3d_tests

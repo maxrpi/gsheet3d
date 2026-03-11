@@ -4,7 +4,6 @@
 
 #include "mfem.hpp"
 #include "gsheet3d/bc/marker_utils.hpp"
-#include "gsheet3d/bc/marker_utils.hpp"
 
 namespace gsheet3d
 {
