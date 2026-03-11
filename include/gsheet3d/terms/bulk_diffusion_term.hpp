@@ -3,12 +3,13 @@
 #include <vector>
 
 #include "mfem.hpp"
+#include "gsheet3d/terms/linear_term.hpp"
 #include "gsheet3d/bc/marker_utils.hpp"
 
 namespace gsheet3d
 {
 
-struct BulkDiffusionTerm
+struct BulkDiffusionTerm : public LinearTerm
 {
   explicit BulkDiffusionTerm(mfem::Coefficient& conductivity_)
     : conductivity(conductivity_)

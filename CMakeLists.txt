@@ -48,6 +48,7 @@ add_library(gsheet3d_lib
   src/mesh/mesh_io.cpp
   src/problems/steady_linear_scalar_problem.cpp
   src/problems/steady_linear_vector_problem.cpp
+  src/terms/bulk_thermal_strain_term.cpp
   src/utilities/io_utils.cpp
 )
 

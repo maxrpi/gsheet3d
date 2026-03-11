@@ -6,7 +6,7 @@
 #include "mfem.hpp"
 #include "gsheet3d/fields/fields.hpp"
 #include "gsheet3d/bc/bc.hpp"
-#include "gsheet3d/terms/bulk_elasticity_term.hpp"
+#include "gsheet3d/terms/linear_term.hpp"
 
 namespace gsheet3d
 {
@@ -16,7 +16,7 @@ class SteadyLinearVectorProblem
 public:
   explicit SteadyLinearVectorProblem(VectorField& displacement);
 
-  void AddTerm(const BulkElasticityTerm& term);
+  void AddTerm(const LinearTerm& term);
 
   void AddEssentialBC(const VectorEssentialBC& bc);
 
@@ -33,7 +33,7 @@ public:
 private:
   VectorField& u_;
 
-  std::vector<const BulkElasticityTerm*> terms_;
+  std::vector<const LinearTerm*> terms_;
   std::vector<VectorEssentialBC> essential_bcs_;
 
   std::unique_ptr<mfem::BilinearForm> a_;

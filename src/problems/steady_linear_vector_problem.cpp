@@ -10,7 +10,7 @@ SteadyLinearVectorProblem::SteadyLinearVectorProblem(VectorField& displacement)
 {
 }
 
-void SteadyLinearVectorProblem::AddTerm(const BulkElasticityTerm& term)
+void SteadyLinearVectorProblem::AddTerm(const LinearTerm& term)
 {
   terms_.push_back(&term);
 }

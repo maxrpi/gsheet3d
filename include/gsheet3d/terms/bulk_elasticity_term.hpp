@@ -1,12 +1,13 @@
 #pragma once
 
 #include "mfem.hpp"
+#include "gsheet3d/terms/linear_term.hpp"
 #include "gsheet3d/bc/marker_utils.hpp"
 
 namespace gsheet3d
 {
 
-struct BulkElasticityTerm
+struct BulkElasticityTerm : public LinearTerm
 {
   BulkElasticityTerm(mfem::Coefficient& lambda_,
                      mfem::Coefficient& mu_)
