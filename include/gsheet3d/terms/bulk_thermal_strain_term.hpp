@@ -29,7 +29,7 @@ private:
   double T_ref_;
 };
 
-struct BulkThermalStrainTerm : public LinearTerm
+struct BulkThermalStrainTerm : public VectorLinearTerm
 {
   BulkThermalStrainTerm(mfem::Coefficient& lambda_,
                         mfem::Coefficient& mu_,

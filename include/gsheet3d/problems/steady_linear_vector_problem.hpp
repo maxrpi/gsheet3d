@@ -16,7 +16,7 @@ class SteadyLinearVectorProblem
 public:
   explicit SteadyLinearVectorProblem(VectorField& displacement);
 
-  void AddTerm(const LinearTerm& term);
+  void AddTerm(const VectorLinearTerm& term);
 
   void AddEssentialBC(const VectorEssentialBC& bc);
 
@@ -33,8 +33,9 @@ public:
 private:
   VectorField& u_;
 
-  std::vector<const LinearTerm*> terms_;
+  std::vector<const VectorLinearTerm*> terms_;
   std::vector<VectorEssentialBC> essential_bcs_;
+  void InvalidateAssembledForms();
 
   std::unique_ptr<mfem::BilinearForm> a_;
   std::unique_ptr<mfem::LinearForm> b_;

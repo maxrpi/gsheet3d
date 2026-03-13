@@ -8,7 +8,7 @@
 #include "gsheet3d/bc/bc.hpp"
 #include "gsheet3d/fields/fields.hpp"
 #include "gsheet3d/problems/problem.hpp"
-#include "gsheet3d/terms/bulk_diffusion_term.hpp"
+#include "gsheet3d/terms/linear_term.hpp"
 
 namespace gsheet3d
 {
@@ -18,7 +18,7 @@ class SteadyLinearScalarProblem : public Problem
 public:
   explicit SteadyLinearScalarProblem(ScalarField& temperature);
 
-  void AddTerm(const BulkDiffusionTerm& term);
+  void AddTerm(const ScalarLinearTerm& term);
 
   void AddEssentialBC(const ScalarEssentialBC& bc);
   void AddNaturalBC(const ScalarNaturalBC& bc);
@@ -37,10 +37,11 @@ public:
 private:
   void AssembleForms();
   void BuildEssentialTrueDofs();
+  void InvalidateAssembledForms();
 
   ScalarField& T_;
 
-  std::vector<const BulkDiffusionTerm*> terms_;
+  std::vector<const ScalarLinearTerm*> terms_;
   std::vector<ScalarEssentialBC> essential_bcs_;
   std::vector<ScalarNaturalBC> natural_bcs_;
   std::vector<ScalarConvectiveBC> convective_bcs_;

@@ -33,50 +33,34 @@ void exact_u_thermal_uniform(const mfem::Vector& x, mfem::Vector& u)
 }
 } // namespace
 
-TEST_CASE("Sequential solve of temperature then thermoelastic expansion",
-          "[steady_linear_vector][3d][thermoelastic]")
+TEST_CASE("SteadyLinearVectorProblem solves 3D linear elasticity patch test",
+          "[steady_linear_vector][3d][elasticity]")
 {
   mfem::Mesh mesh = mfem::Mesh::MakeCartesian3D(
       4, 3, 2, mfem::Element::HEXAHEDRON, 1.0, 1.0, 1.0);
 
   REQUIRE(mesh.Dimension() == 3);
   REQUIRE(mesh.bdr_attributes.Size() >= 6);
-  auto planes = gsheet3d::find_cartesian_boundary_planes(mesh, 1.0e-10);
 
   gsheet3d::VectorField u("u", mesh, 1, 3);
-  gsheet3d::ScalarField T("T", mesh, 1);
 
   const double E = 100.0;
   const double nu = 0.25;
-  const double alpha_val = 2.0e-5;
-  const double T_ref = 300.0;
-  const double k = 1.0;
 
-  mfem::ConstantCoefficient kappa(k);
-  mfem::ConstantCoefficient T_xmin(0.0);
-  mfem::ConstantCoefficient T_xmax(1.0);
   mfem::ConstantCoefficient lambda(E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu)));
   mfem::ConstantCoefficient mu(E / (2.0 * (1.0 + nu)));
 
-  gsheet3d::BulkDiffusionTerm diffusion(kappa);
-  mfem::ConstantCoefficient alpha(alpha_val);
-
-  gsheet3d::SteadyLinearScalarProblem thermal_problem(T);
-  problem.SetRelTol(1e-16);
-  problem.SetMaxIter(1000);
-
   gsheet3d::BulkElasticityTerm elasticity(lambda, mu);
-  gsheet3d::BulkThermalStrainTerm thermal_strain(lambda, mu, alpha, T, T_ref);
 
-  mfem::VectorFunctionCoefficient u_exact_coeff(3, exact_u_thermal_uniform);
+  mfem::VectorFunctionCoefficient u_exact_coeff(3, exact_u_affine);
 
-  gsheet3d::SteadyLinearVectorProblem mechanical_problem(u);
+  gsheet3d::SteadyLinearVectorProblem problem(u);
   problem.SetRelTol(1e-16);
   problem.SetMaxIter(1000);
 
-  mechanical_problem.AddTerm(elasticity);
-  mechanical_problem.AddTerm(thermal_strain);
+  problem.AddTerm(elasticity);
 
+  auto planes = gsheet3d::find_cartesian_boundary_planes(mesh, 1.0e-10);
 
   problem.AddEssentialBC(gsheet3d::VectorEssentialBC(mesh, planes.xmin.attrs, &u_exact_coeff));
   problem.AddEssentialBC(gsheet3d::VectorEssentialBC(mesh, planes.xmax.attrs, &u_exact_coeff));
@@ -88,6 +72,6 @@ TEST_CASE("Sequential solve of temperature then thermoelastic expansion",
   REQUIRE_NOTHROW(problem.Solve());
 
   const double l2_error = u.X().ComputeL2Error(u_exact_coeff);
-  INFO("3D thermoelastic uniform-expansion L2 error = " << l2_error);
+  INFO("3D elasticity patch-test L2 error = " << l2_error);
   REQUIRE(l2_error < 1e-10);
 }

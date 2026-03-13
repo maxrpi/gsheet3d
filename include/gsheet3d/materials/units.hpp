@@ -1,7 +1,6 @@
 #pragma once
 
-// Minimal mp-units wiring point.
-// Keep mp-units usage localized here to avoid contaminating everything early.
+// Minimal mp-units library
 
 #include <mp-units/framework.h>
 #include <mp-units/systems/si.h>

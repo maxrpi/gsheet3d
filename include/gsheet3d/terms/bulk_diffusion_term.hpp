@@ -9,7 +9,7 @@
 namespace gsheet3d
 {
 
-struct BulkDiffusionTerm : public LinearTerm
+struct BulkDiffusionTerm : public ScalarLinearTerm
 {
   explicit BulkDiffusionTerm(mfem::Coefficient& conductivity_)
     : conductivity(conductivity_)

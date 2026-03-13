@@ -10,20 +10,28 @@ SteadyLinearVectorProblem::SteadyLinearVectorProblem(VectorField& displacement)
 {
 }
 
-void SteadyLinearVectorProblem::AddTerm(const LinearTerm& term)
+void SteadyLinearVectorProblem::AddTerm(const VectorLinearTerm& term)
 {
   terms_.push_back(&term);
+  InvalidateAssembledForms();
 }
 
 void SteadyLinearVectorProblem::AddEssentialBC(const VectorEssentialBC& bc)
 {
   essential_bcs_.push_back(bc);
+  InvalidateAssembledForms();
 }
 
 void SteadyLinearVectorProblem::Assemble()
 {
   AssembleForms();
   BuildEssentialTrueDofs();
+}
+
+void SteadyLinearVectorProblem::InvalidateAssembledForms(){
+  a_.reset();
+  b_.reset();
+  ess_tdof_list_.SetSize(0);
 }
 
 void SteadyLinearVectorProblem::AssembleForms()

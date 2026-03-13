@@ -13,7 +13,7 @@
 namespace
 {
 
-double exact_linear_temperature(const mfem::Vector& x)
+double exact_x_component(const mfem::Vector& x)
 {
   return x[0];
 }
@@ -46,23 +46,13 @@ TEST_CASE("SteadyLinearScalarProblem solves 1D linear conduction with Dirichlet 
 
   REQUIRE_NOTHROW(problem.Solve());
 
-  mfem::FunctionCoefficient exact(exact_linear_temperature);
+  mfem::FunctionCoefficient exact(exact_x_component);
   const double l2_error = T.X().ComputeL2Error(exact);
 
   INFO("L2 error = " << l2_error);
   REQUIRE(l2_error < 1e-8);
 }
 
-
-namespace
-{
-
-double exact_linear_x(const mfem::Vector& x)
-{
-  return x[0];
-}
-
-} // namespace
 
 TEST_CASE("SteadyLinearScalarProblem solves 2D linear conduction with Dirichlet BCs",
           "[steady_thermal][2d][dirichlet]")
@@ -94,7 +84,7 @@ TEST_CASE("SteadyLinearScalarProblem solves 2D linear conduction with Dirichlet 
 
   REQUIRE_NOTHROW(problem.Solve());
 
-  mfem::FunctionCoefficient exact(exact_linear_x);
+  mfem::FunctionCoefficient exact(exact_x_component);
   const double l2_error = T.X().ComputeL2Error(exact);
 
   INFO("2D L2 error = " << l2_error);
@@ -131,7 +121,7 @@ TEST_CASE("SteadyLinearScalarProblem solves 3D linear conduction with Dirichlet 
 
   REQUIRE_NOTHROW(problem.Solve());
 
-  mfem::FunctionCoefficient exact(exact_linear_x);
+  mfem::FunctionCoefficient exact(exact_x_component);
   const double l2_error = T.X().ComputeL2Error(exact);
 
   INFO("3D L2 error = " << l2_error);
@@ -170,9 +160,8 @@ TEST_CASE("SteadyLinearScalarProblem solves 3D linear conduction with Dirichlet 
   problem.AddEssentialBC(gsheet3d::ScalarEssentialBC(mesh, planes.xmin.attrs, &T_xmin));
 
   REQUIRE_NOTHROW(problem.Solve());
-  gsheet3d::dump_cartesian_nodal_xline_csv(T.X(), 6, 4, 3, 2, 1, "debug_xline.csv");
 
-  mfem::FunctionCoefficient exact(exact_linear_x);
+  mfem::FunctionCoefficient exact(exact_x_component);
   const double l2_error = T.X().ComputeL2Error(exact);
 
   INFO("3D mixed Dirichlet/Neumann L2 error = " << l2_error);
@@ -216,9 +205,8 @@ TEST_CASE("SteadyLinearScalarProblem solves 3D linear conduction with Dirichlet 
 
   REQUIRE_NOTHROW(problem.Solve());
 
-  gsheet3d::dump_cartesian_nodal_xline_csv(T.X(), 6, 4, 3, 2, 1, "debug_xline_convective.csv");
 
-  mfem::FunctionCoefficient exact(exact_linear_x);
+  mfem::FunctionCoefficient exact(exact_x_component);
   const double l2_error = T.X().ComputeL2Error(exact);
 
   INFO("3D mixed Dirichlet/convective L2 error = " << l2_error);

@@ -12,8 +12,8 @@ namespace gsheet3d {
 CartesianBoundaries
 find_cartesian_boundary_planes(const mfem::Mesh& mesh, double tol)
 {
-  if (mesh.Dimension() != 3) {
-    throw std::runtime_error("find_cartesian_boundary_planes: expected 3D mesh.");
+  if (mesh.SpaceDimension() != 3) {
+    throw std::runtime_error("find_cartesian_boundary_planes: expected mesh in 3D space.");
   }
 
   const double infinity = std::numeric_limits<double>::infinity();

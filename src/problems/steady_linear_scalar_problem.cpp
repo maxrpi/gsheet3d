@@ -10,24 +10,28 @@ SteadyLinearScalarProblem::SteadyLinearScalarProblem(ScalarField& temperature)
 {
 }
 
-void SteadyLinearScalarProblem::AddTerm(const BulkDiffusionTerm& term)
+void SteadyLinearScalarProblem::AddTerm(const ScalarLinearTerm& term)
 {
   terms_.push_back(&term);
+  InvalidateAssembledForms();
 }
 
 void SteadyLinearScalarProblem::AddEssentialBC(const ScalarEssentialBC& bc)
 {
   essential_bcs_.push_back(bc);
+  InvalidateAssembledForms();
 }
 
 void SteadyLinearScalarProblem::AddNaturalBC(const ScalarNaturalBC& bc)
 {
   natural_bcs_.push_back(bc);
+  InvalidateAssembledForms();
 }
 
 void SteadyLinearScalarProblem::AddConvectiveBC(ScalarConvectiveBC&& bc)
 {
   convective_bcs_.push_back(std::move(bc));
+  InvalidateAssembledForms();
 }
 
 void SteadyLinearScalarProblem::Assemble()
@@ -79,6 +83,12 @@ void SteadyLinearScalarProblem::BuildEssentialTrueDofs()
   }
 
   T_.FESpace().GetEssentialTrueDofs(ess_bdr, ess_tdof_list_);
+}
+
+void SteadyLinearScalarProblem::InvalidateAssembledForms(){
+  a_.reset();
+  b_.reset();
+  ess_tdof_list_.SetSize(0);
 }
 
 void SteadyLinearScalarProblem::Solve()

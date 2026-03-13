@@ -1,15 +1,8 @@
+#include <string>
 #include <fstream>
 #include <mfem.hpp>
 
 namespace gsheet3d{
-
-void dump_slice_csv(const mfem::Mesh &mesh,
-                    const mfem::GridFunction &gf,
-                    double zslice,
-                    int nx,
-                    int ny,
-                    const std::string &filename)
-{ };
 
 
 void dump_cartesian_nodal_xline_csv(const mfem::GridFunction& gf,
@@ -52,5 +45,25 @@ void dump_cartesian_nodal_xline_csv(const mfem::GridFunction& gf,
     out << x << "," << nodal_vals(idx) << "\n";
   }
 }
+
+
+void dump_paraview_fields(const std::string& collection_name,
+                                 mfem::Mesh& mesh,
+                                 mfem::GridFunction& T,
+                                 mfem::GridFunction& u,
+                                 const std::string& prefix_path = "paraview")
+{
+  mfem::ParaViewDataCollection dc(collection_name, &mesh);
+  dc.SetPrefixPath(prefix_path);
+  dc.SetLevelsOfDetail(1);
+  dc.SetDataFormat(mfem::VTKFormat::BINARY);
+  dc.SetHighOrderOutput(true);
+
+  if(T) dc.RegisterField("T", &T);
+  if(u) dc.RegisterField("u", &u);
+
+  dc.Save();
+}
+
 
 } //namespace gsheet3d

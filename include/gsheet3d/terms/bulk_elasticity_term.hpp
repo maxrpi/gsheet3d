@@ -7,7 +7,7 @@
 namespace gsheet3d
 {
 
-struct BulkElasticityTerm : public LinearTerm
+struct BulkElasticityTerm : public VectorLinearTerm
 {
   BulkElasticityTerm(mfem::Coefficient& lambda_,
                      mfem::Coefficient& mu_)

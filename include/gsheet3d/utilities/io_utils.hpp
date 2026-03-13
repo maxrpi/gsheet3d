@@ -3,14 +3,6 @@
 
 namespace gsheet3d{
 
-void dump_slice_csv(const mfem::Mesh &mesh,
-                    const mfem::GridFunction &gf,
-                    double zslice,
-                    int nx,
-                    int ny,
-                    const std::string &filename
-);
-
 void dump_cartesian_nodal_xline_csv(const mfem::GridFunction& gf,
                                     int nx_elem,
                                     int ny_elem,
@@ -19,6 +11,12 @@ void dump_cartesian_nodal_xline_csv(const mfem::GridFunction& gf,
                                     int kz,
                                     const std::string& filename
                                   );
+
+void dump_paraview_fields(const std::string& collection_name,
+                                 mfem::Mesh& mesh,
+                                 mfem::GridFunction& T,
+                                 mfem::GridFunction& u,
+                                 const std::string& prefix_path = "paraview");
 
 
 }
