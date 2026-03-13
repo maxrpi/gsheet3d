@@ -4,7 +4,7 @@
 
 #include "gsheet3d/terms/linear_term.hpp"
 #include "gsheet3d/bc/marker_utils.hpp"
-#include "gsheet3d/integrators/membrane_integrator.hpp"
+#include "gsheet3d/integrators/membrane_elasticity_integrator.hpp"
 
 namespace gsheet3d
 {
@@ -36,13 +36,13 @@ struct MembraneElasticityTerm : public VectorLinearTerm
 
     if (attributes.IsEmpty())
     {
-      a.AddDomainIntegrator(new MembraneIntegrator(lambda, mu));
+      a.AddDomainIntegrator(new MembraneElasticityIntegrator(lambda, mu));
     }
     else
     {
       mfem::Array<int> marker =
           MakeDomainMarker(*a.FESpace()->GetMesh(), attributes);
-      a.AddDomainIntegrator(new MembraneIntegrator(lambda, mu), marker);
+      a.AddDomainIntegrator(new MembraneElasticityIntegrator(lambda, mu), marker);
     }
   }
 

@@ -43,13 +43,16 @@ endif()
 # ---- Library ------------------------------------------------------------------
 add_library(gsheet3d_lib
   src/app/driver.cpp
-  src/integrators/membrane_integrator.cpp
+  src/integrators/membrane_elasticity_integrator.cpp
+  src/integrators/membrane_thermal_strain_integrator.cpp
   src/mesh/interface_extractor.cpp
   src/mesh/boundary_discovery.cpp
   src/mesh/embedded_sheet.cpp
   src/mesh/mesh_io.cpp
+  src/mesh/submesh_trace_map.cpp
   src/problems/steady_linear_scalar_problem.cpp
   src/problems/steady_linear_vector_problem.cpp
+  src/problems/steady_block_vector_problem.cpp
   src/terms/bulk_thermal_strain_term.cpp
   src/utilities/io_utils.cpp
 )
@@ -100,6 +103,7 @@ if (BUILD_TESTING)
     tests/unit/test_interface_maps.cpp
     tests/unit/test_material_db.cpp
     tests/unit/test_mp_units.cpp
+    tests/unit/test_submesh_trace_map.cpp
     tests/unit/test_bulk_steady_elastic_problem.cpp
     tests/unit/test_bulk_steady_thermal_problem.cpp
     tests/unit/test_bulk_steady_thermomechanical_problem.cpp

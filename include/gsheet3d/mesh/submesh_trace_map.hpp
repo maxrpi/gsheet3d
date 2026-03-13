@@ -1,0 +1,29 @@
+#pragma once
+
+#include "mfem.hpp"
+#include "gsheet3d/mesh/embedded_sheet.hpp"
+
+namespace gsheet3d
+{
+
+class SubMeshTraceMap
+{
+public:
+  explicit SubMeshTraceMap(const EmbeddedSheet& sheet);
+
+  const EmbeddedSheet& Sheet() const { return sheet_; }
+
+  const mfem::SubMesh& SubMesh() const { return sheet_.Mesh(); }
+  const mfem::Mesh& ParentMesh() const { return sheet_.ParentMesh(); }
+
+  int NumSheetElements() const;
+
+  int SheetElementToParentBoundaryElement(int sheet_elem_id) const;
+  int SheetElementToParentFace(int sheet_elem_id) const;
+  int SheetElementToParentFaceOrientation(int sheet_elem_id) const;
+
+private:
+  const EmbeddedSheet& sheet_;
+};
+
+} // namespace gsheet3d

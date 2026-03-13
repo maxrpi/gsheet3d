@@ -5,10 +5,10 @@
 namespace gsheet3d
 {
 
-class MembraneIntegrator : public mfem::BilinearFormIntegrator
+class MembraneElasticityIntegrator : public mfem::BilinearFormIntegrator
 {
 public:
-  MembraneIntegrator(mfem::Coefficient& lambda,
+  MembraneElasticityIntegrator(mfem::Coefficient& lambda,
                      mfem::Coefficient& mu)
     : lambda_(lambda),
       mu_(mu)

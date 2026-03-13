@@ -1,4 +1,4 @@
-#include "gsheet3d/integrators/membrane_integrator.hpp"
+#include "gsheet3d/integrators/membrane_elasticity_integrator.hpp"
 
 namespace gsheet3d
 {
@@ -33,7 +33,7 @@ void Normalize3(mfem::Vector& a)
 
 } // namespace
 
-void MembraneIntegrator::AssembleElementMatrix(const mfem::FiniteElement& el,
+void MembraneElasticityIntegrator::AssembleElementMatrix(const mfem::FiniteElement& el,
                                                mfem::ElementTransformation& trans,
                                                mfem::DenseMatrix& elmat)
 {
@@ -41,8 +41,8 @@ void MembraneIntegrator::AssembleElementMatrix(const mfem::FiniteElement& el,
   const int sdim = trans.GetSpaceDim();
   const int dof  = el.GetDof();
 
-  MFEM_VERIFY(dim == 2, "MembraneIntegrator requires a 2D element.");
-  MFEM_VERIFY(sdim == 3, "MembraneIntegrator currently requires a 2D surface mesh embedded in 3D space.");
+  MFEM_VERIFY(dim == 2, "MembraneElasticityIntegrator requires a 2D element.");
+  MFEM_VERIFY(sdim == 3, "MembraneElasticityIntegrator currently requires a 2D surface mesh embedded in 3D space.");
 
   elmat.SetSize(dof * sdim, dof*sdim);
   elmat = 0.0;
@@ -80,7 +80,7 @@ void MembraneIntegrator::AssembleElementMatrix(const mfem::FiniteElement& el,
     Cross3(a1, a2, e3);
     const double area_scale = Norm3(e3);
     MFEM_VERIFY(area_scale > 0.0,
-                "Degenerate surface element encountered in MembraneIntegrator.");
+                "Degenerate surface element encountered in MembraneElasticityIntegrator.");
     e3 /= area_scale;
 
     Cross3(e3, e1, e2);
