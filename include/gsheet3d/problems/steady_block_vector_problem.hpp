@@ -5,80 +5,95 @@
 
 #include "mfem.hpp"
 
-#include "gsheet3d/problems/problem.hpp"
-#include "gsheet3d/fields/fields.hpp"
 #include "gsheet3d/bc/bc.hpp"
+#include "gsheet3d/fields/fields.hpp"
+#include "gsheet3d/problems/problem.hpp"
+#include "gsheet3d/terms/linear_term.hpp"
 
 namespace gsheet3d
 {
 
-struct BlockVectorTerm
-{
-  virtual ~BlockVectorTerm() = default;
-
-  virtual void AddDiagonalIntegrators(mfem::BilinearForm& a00,
-                                      mfem::BilinearForm& a11) const = 0;
-
-  virtual void AddOffDiagonalIntegrators(mfem::MixedBilinearForm& a01,
-                                         mfem::MixedBilinearForm& a10) const = 0;
-};
-
 class SteadyBlockVectorProblem : public Problem
 {
 public:
-  SteadyBlockVectorProblem(VectorField& u0, VectorField& u1);
+  struct SolverOptions
+  {
+    int max_iter = 500;
+    double rel_tol = 1.0e-12;
+    double abs_tol = 0.0;
+    int print_level = 0;
+    bool use_gmres = false;
+  };
 
-  void AddTerm(const BlockVectorTerm& term);
+  explicit SteadyBlockVectorProblem(const std::vector<VectorField*>& fields);
 
-  void AddEssentialBC0(const VectorEssentialBC& bc);
-  void AddEssentialBC1(const VectorEssentialBC& bc);
+  void AddTerm(int field_idx, const VectorLinearTerm& term);
+  void AddEssentialBC(int field_idx, const VectorEssentialBC& bc);
+  void AddNaturalBC(int field_idx, const VectorNaturalBC& bc);
 
-  void SetRelTol(double rtol) { rel_tol_ = rtol; }
-  void SetAbsTol(double atol) { abs_tol_ = atol; }
-  void SetMaxIter(int max_iter) { max_iter_ = max_iter; }
-  void SetPrintLevel(int print_level) { print_level_ = print_level; }
+  void SetSolverOptions(const SolverOptions& opts);
 
   void Assemble() override;
   void Solve() override;
 
-  const mfem::Array<int>& EssentialTrueDofs0() const { return ess_tdof_list_0_; }
-  const mfem::Array<int>& EssentialTrueDofs1() const { return ess_tdof_list_1_; }
+  [[nodiscard]] int NumFields() const { return static_cast<int>(fields_.size()); }
+  [[nodiscard]] const mfem::Array<int>& TrueOffsets() const { return true_offsets_; }
 
 private:
-  void BuildBlockOffsets();
+  struct TermEntry
+  {
+    int field_idx;
+    const VectorLinearTerm* term;
+  };
+
+  struct EssentialBCEntry
+  {
+    int field_idx;
+    const VectorEssentialBC* bc;
+  };
+
+  struct NaturalBCEntry
+  {
+    int field_idx;
+    const VectorNaturalBC* bc;
+  };
+
+  void ValidateFieldIndex(int field_idx) const;
+  void BuildTrueOffsets();
+  void BuildFieldForms();
   void AssembleForms();
-  void BuildEssentialTrueDofs();
-  void FormLinearSystem();
+  void FormFieldSystems();
+  void BuildMonolithicSystem();
+  void RecoverFieldSolutions();
 
-  VectorField& u0_;
-  VectorField& u1_;
+  mfem::Array<int> BuildBoundaryMarker(const mfem::Mesh& mesh,
+                                       const std::vector<int>& attrs) const;
 
-  std::vector<const BlockVectorTerm*> terms_;
-  std::vector<VectorEssentialBC> essential_bcs_0_;
-  std::vector<VectorEssentialBC> essential_bcs_1_;
+  std::vector<VectorField*> fields_;
 
-  std::unique_ptr<mfem::BilinearForm> a00_;
-  std::unique_ptr<mfem::BilinearForm> a11_;
-  std::unique_ptr<mfem::MixedBilinearForm> a01_;
-  std::unique_ptr<mfem::MixedBilinearForm> a10_;
+  std::vector<TermEntry> terms_;
+  std::vector<EssentialBCEntry> essential_bcs_;
+  std::vector<NaturalBCEntry> natural_bcs_;
 
-  mfem::Array<int> ess_tdof_list_0_;
-  mfem::Array<int> ess_tdof_list_1_;
-  mfem::Array<int> block_offsets_;
+  SolverOptions solver_opts_;
 
-  std::unique_ptr<mfem::SparseMatrix> A00_;
-  std::unique_ptr<mfem::SparseMatrix> A11_;
-  std::unique_ptr<mfem::SparseMatrix> A01_;
-  std::unique_ptr<mfem::SparseMatrix> A10_;
+  // Assembled FE forms on each field
+  std::vector<std::unique_ptr<mfem::BilinearForm>> bilinear_forms_;
+  std::vector<std::unique_ptr<mfem::LinearForm>> linear_forms_;
+  std::vector<mfem::Array<int>> ess_tdof_lists_;
 
-  std::unique_ptr<mfem::BlockOperator> A_;
-  std::unique_ptr<mfem::BlockVector> X_;
-  std::unique_ptr<mfem::BlockVector> B_;
+  // True-dof linear systems formed from each field form
+  std::vector<std::unique_ptr<mfem::SparseMatrix>> system_mats_;
+  std::vector<std::unique_ptr<mfem::Vector>> system_Xs_;
+  std::vector<std::unique_ptr<mfem::Vector>> system_Bs_;
 
-  double rel_tol_ = 1e-12;
-  double abs_tol_ = 0.0;
-  int max_iter_ = 500;
-  int print_level_ = 0;
+  // Monolithic packed system
+  mfem::Array<int> true_offsets_;
+  std::unique_ptr<mfem::SparseMatrix> A_;
+  mfem::Vector X_;
+  mfem::Vector B_;
+
+  bool assembled_ = false;
 };
 
 } // namespace gsheet3d

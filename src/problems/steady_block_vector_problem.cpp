@@ -1,180 +1,280 @@
 #include "gsheet3d/problems/steady_block_vector_problem.hpp"
+#include "gsheet3d/bc/marker_utils.hpp"
+
+#include <set>
+#include <sstream>
+#include <stdexcept>
+#include <utility>
 
 namespace gsheet3d
 {
 
-SteadyBlockVectorProblem::SteadyBlockVectorProblem(VectorField& u0, VectorField& u1)
-  : u0_(u0), u1_(u1)
+SteadyBlockVectorProblem::SteadyBlockVectorProblem(
+    const std::vector<VectorField*>& fields)
+  : fields_(fields)
 {
+  if (fields_.empty())
+  {
+    throw std::runtime_error("SteadyBlockVectorProblem requires at least one field.");
+  }
+
+  for (std::size_t i = 0; i < fields_.size(); ++i)
+  {
+    if (fields_[i] == nullptr)
+    {
+      std::ostringstream oss;
+      oss << "Null VectorField* at index " << i << ".";
+      throw std::runtime_error(oss.str());
+    }
+  }
 }
 
-void SteadyBlockVectorProblem::AddTerm(const BlockVectorTerm& term)
+void SteadyBlockVectorProblem::SetSolverOptions(const SolverOptions& opts)
 {
-  terms_.push_back(&term);
+  solver_opts_ = opts;
 }
 
-void SteadyBlockVectorProblem::AddEssentialBC0(const VectorEssentialBC& bc)
+void SteadyBlockVectorProblem::ValidateFieldIndex(int field_idx) const
 {
-  essential_bcs_0_.push_back(bc);
+  if (field_idx < 0 || field_idx >= static_cast<int>(fields_.size()))
+  {
+    std::ostringstream oss;
+    oss << "Field index " << field_idx
+        << " out of range for " << fields_.size() << " fields.";
+    throw std::out_of_range(oss.str());
+  }
 }
 
-void SteadyBlockVectorProblem::AddEssentialBC1(const VectorEssentialBC& bc)
+void SteadyBlockVectorProblem::AddTerm(int field_idx, const VectorLinearTerm& term)
 {
-  essential_bcs_1_.push_back(bc);
+  ValidateFieldIndex(field_idx);
+  terms_.push_back({field_idx, &term});
 }
 
-void SteadyBlockVectorProblem::Assemble()
+void SteadyBlockVectorProblem::AddEssentialBC(int field_idx, const VectorEssentialBC& bc)
 {
-  BuildBlockOffsets();
-  AssembleForms();
-  BuildEssentialTrueDofs();
-  FormLinearSystem();
+  ValidateFieldIndex(field_idx);
+  essential_bcs_.push_back({field_idx, &bc});
 }
 
-void SteadyBlockVectorProblem::Solve()
+void SteadyBlockVectorProblem::AddNaturalBC(int field_idx, const VectorNaturalBC& bc)
 {
-  Assemble();
-
-  mfem::BlockDiagonalPreconditioner M(block_offsets_);
-  mfem::GSSmoother M0(*A00_);
-  mfem::GSSmoother M1(*A11_);
-  M.SetDiagonalBlock(0, &M0);
-  M.SetDiagonalBlock(1, &M1);
-
-  mfem::GMRESSolver solver;
-  solver.SetOperator(*A_);
-  solver.SetPreconditioner(M);
-  solver.SetRelTol(rel_tol_);
-  solver.SetAbsTol(abs_tol_);
-  solver.SetMaxIter(max_iter_);
-  solver.SetPrintLevel(print_level_);
-
-  solver.Mult(*B_, *X_);
-
-  u0_.X().SetFromTrueDofs(X_->GetBlock(0));
-  u1_.X().SetFromTrueDofs(X_->GetBlock(1));
+  ValidateFieldIndex(field_idx);
+  natural_bcs_.push_back({field_idx, &bc});
 }
 
-void SteadyBlockVectorProblem::BuildBlockOffsets()
+
+void SteadyBlockVectorProblem::BuildTrueOffsets()
 {
-  block_offsets_.SetSize(3);
-  block_offsets_[0] = 0;
-  block_offsets_[1] = u0_.FESpace().GetTrueVSize();
-  block_offsets_[2] = u1_.FESpace().GetTrueVSize();
-  block_offsets_.PartialSum();
+  true_offsets_.SetSize(static_cast<int>(fields_.size()) + 1);
+  true_offsets_[0] = 0;
+
+  for (int i = 0; i < static_cast<int>(fields_.size()); ++i)
+  {
+    MFEM_VERIFY(system_Xs_[i] != nullptr, "Field system has not been formed.");
+    true_offsets_[i + 1] = true_offsets_[i] + system_Xs_[i]->Size();
+  }
+}
+
+void SteadyBlockVectorProblem::BuildFieldForms()
+{
+  const int n = static_cast<int>(fields_.size());
+
+  bilinear_forms_.clear();
+  linear_forms_.clear();
+  ess_tdof_lists_.clear();
+
+  system_mats_.clear();
+  system_Xs_.clear();
+  system_Bs_.clear();
+
+  bilinear_forms_.resize(n);
+  linear_forms_.resize(n);
+  ess_tdof_lists_.resize(n);
+
+  system_mats_.resize(n);
+  system_Xs_.resize(n);
+  system_Bs_.resize(n);
+
+  for (int i = 0; i < n; ++i)
+  {
+    bilinear_forms_[i] = std::make_unique<mfem::BilinearForm>(&fields_[i]->FESpace());
+    linear_forms_[i]   = std::make_unique<mfem::LinearForm>(&fields_[i]->FESpace());
+  }
 }
 
 void SteadyBlockVectorProblem::AssembleForms()
 {
-  a00_ = std::make_unique<mfem::BilinearForm>(&u0_.FESpace());
-  a11_ = std::make_unique<mfem::BilinearForm>(&u1_.FESpace());
+  BuildFieldForms();
 
-  a01_ = std::make_unique<mfem::MixedBilinearForm>(&u1_.FESpace(), &u0_.FESpace());
-  a10_ = std::make_unique<mfem::MixedBilinearForm>(&u0_.FESpace(), &u1_.FESpace());
-
-  for (const auto* term : terms_)
+  for (const auto& entry : terms_)
   {
-    term->AddDiagonalIntegrators(*a00_, *a11_);
-    term->AddOffDiagonalIntegrators(*a01_, *a10_);
+    entry.term->AddBilinearFormIntegrators(*bilinear_forms_[entry.field_idx]);
+    entry.term->AddLinearFormIntegrators(*linear_forms_[entry.field_idx]);
   }
 
-  a00_->Assemble();
-  a11_->Assemble();
-  a01_->Assemble();
-  a10_->Assemble();
-
-  a00_->Finalize();
-  a11_->Finalize();
-  a01_->Finalize();
-  a10_->Finalize();
-}
-
-void SteadyBlockVectorProblem::BuildEssentialTrueDofs()
-{
-  ess_tdof_list_0_.SetSize(0);
-  ess_tdof_list_1_.SetSize(0);
-
-  for (const auto& bc : essential_bcs_0_)
+  for (const auto& entry : natural_bcs_)
   {
+    auto marker = gsheet3d::MakeBoundaryMarker(fields_[entry.field_idx]->Mesh(),
+                                               entry.bc->attributes);
+
+    linear_forms_[entry.field_idx]->AddBoundaryIntegrator(
+        new mfem::VectorBoundaryLFIntegrator(*entry.bc->value),
+        marker);
+  }
+
+  for (auto& a : bilinear_forms_)
+  {
+    a->Assemble();
+    //a->Finalize();
+  }
+
+  for (auto& b : linear_forms_)
+  {
+    b->Assemble();
+  }
+
+  for (const auto& entry : essential_bcs_)
+  {
+    auto marker = gsheet3d::MakeBoundaryMarker(fields_[entry.field_idx]->Mesh(),
+                                               entry.bc->attributes);
+
     mfem::Array<int> tdofs;
-    u0_.FESpace().GetEssentialTrueDofs(bc.marker, tdofs);
-    ess_tdof_list_0_.Append(tdofs);
+    fields_[entry.field_idx]->FESpace().GetEssentialTrueDofs(marker, tdofs);
+
+    std::set<int> merged(ess_tdof_lists_[entry.field_idx].begin(),
+                         ess_tdof_lists_[entry.field_idx].end());
+
+    for (int i = 0; i < tdofs.Size(); ++i)
+    {
+      merged.insert(tdofs[i]);
+    }
+
+    ess_tdof_lists_[entry.field_idx].SetSize(static_cast<int>(merged.size()));
+    int c = 0;
+    for (int tdof : merged)
+    {
+      ess_tdof_lists_[entry.field_idx][c++] = tdof;
+    }
   }
-
-  for (const auto& bc : essential_bcs_1_)
-  {
-    mfem::Array<int> tdofs;
-    u1_.FESpace().GetEssentialTrueDofs(bc.marker, tdofs);
-    ess_tdof_list_1_.Append(tdofs);
-  }
-
-  ess_tdof_list_0_.Sort();
-  ess_tdof_list_0_.Unique();
-
-  ess_tdof_list_1_.Sort();
-  ess_tdof_list_1_.Unique();
 }
 
-void SteadyBlockVectorProblem::FormLinearSystem()
+void SteadyBlockVectorProblem::BuildMonolithicSystem()
 {
-  mfem::Vector x0, b0, x1, b1;
-  x0.SetSize(u0_.FESpace().GetTrueVSize());
-  b0.SetSize(u0_.FESpace().GetTrueVSize());
-  x1.SetSize(u1_.FESpace().GetTrueVSize());
-  b1.SetSize(u1_.FESpace().GetTrueVSize());
+  mfem::BlockMatrix block_A(true_offsets_);
 
-  u0_.X().GetTrueDofs(x0);
-  u1_.X().GetTrueDofs(x1);
-  b0 = 0.0;
-  b1 = 0.0;
-
-  A00_ = std::make_unique<mfem::SparseMatrix>();
-  A11_ = std::make_unique<mfem::SparseMatrix>();
-  A01_ = std::make_unique<mfem::SparseMatrix>();
-  A10_ = std::make_unique<mfem::SparseMatrix>();
-
-  a00_->FormSystemMatrix(ess_tdof_list_0_, *A00_);
-  a11_->FormSystemMatrix(ess_tdof_list_1_, *A11_);
-
-  // Off-diagonal blocks do not eliminate essential rows/cols automatically.
-  *A01_ = a01_->SpMat();
-  *A10_ = a10_->SpMat();
-
-  // Zero rows in off-diagonal blocks corresponding to constrained test-space dofs.
-  for (int i = 0; i < ess_tdof_list_0_.Size(); ++i)
+  for (int i = 0; i < static_cast<int>(fields_.size()); ++i)
   {
-    A01_->EliminateRow(ess_tdof_list_0_[i]);
-  }
-  for (int i = 0; i < ess_tdof_list_1_.Size(); ++i)
-  {
-    A10_->EliminateRow(ess_tdof_list_1_[i]);
+    MFEM_VERIFY(system_mats_[i] != nullptr, "Field system matrix is null.");
+    block_A.SetBlock(i, i, system_mats_[i].get());
   }
 
-  A_ = std::make_unique<mfem::BlockOperator>(block_offsets_);
-  A_->SetBlock(0, 0, A00_.get());
-  A_->SetBlock(0, 1, A01_.get());
-  A_->SetBlock(1, 0, A10_.get());
-  A_->SetBlock(1, 1, A11_.get());
+  A_.reset(block_A.CreateMonolithic());
 
-  X_ = std::make_unique<mfem::BlockVector>(block_offsets_);
-  B_ = std::make_unique<mfem::BlockVector>(block_offsets_);
+  X_.SetSize(true_offsets_.Last());
+  X_ = 0.0;
 
-  X_->GetBlock(0) = x0;
-  X_->GetBlock(1) = x1;
-  B_->GetBlock(0) = b0;
-  B_->GetBlock(1) = b1;
+  B_.SetSize(true_offsets_.Last());
+  B_ = 0.0;
 
-  // Enforce essential true dofs strongly in RHS.
-  for (int i = 0; i < ess_tdof_list_0_.Size(); ++i)
+  for (int i = 0; i < static_cast<int>(fields_.size()); ++i)
   {
-    const int tdof = ess_tdof_list_0_[i];
-    B_->GetBlock(0)[tdof] = x0[tdof];
-  }
-  for (int i = 0; i < ess_tdof_list_1_.Size(); ++i)
-  {
-    const int tdof = ess_tdof_list_1_[i];
-    B_->GetBlock(1)[tdof] = x1[tdof];
+    mfem::Vector xview(X_.GetData() + true_offsets_[i],
+                       true_offsets_[i + 1] - true_offsets_[i]);
+    xview = *system_Xs_[i];
+
+    mfem::Vector bview(B_.GetData() + true_offsets_[i],
+                       true_offsets_[i + 1] - true_offsets_[i]);
+    bview = *system_Bs_[i];
   }
 }
+
+void SteadyBlockVectorProblem::FormFieldSystems()
+{
+  const int n = static_cast<int>(fields_.size());
+
+  for (const auto& entry : essential_bcs_)
+  {
+    auto marker = gsheet3d::MakeBoundaryMarker(fields_[entry.field_idx]->Mesh(),
+                                               entry.bc->attributes);
+
+    fields_[entry.field_idx]->X().ProjectBdrCoefficient(*entry.bc->value, marker);
+  }
+
+  for (int i = 0; i < n; ++i)
+  {
+    system_mats_[i] = std::make_unique<mfem::SparseMatrix>();
+    system_Xs_[i]   = std::make_unique<mfem::Vector>();
+    system_Bs_[i]   = std::make_unique<mfem::Vector>();
+
+    bilinear_forms_[i]->FormLinearSystem(
+        ess_tdof_lists_[i],
+        fields_[i]->X(),
+        *linear_forms_[i],
+        *system_mats_[i],
+        *system_Xs_[i],
+        *system_Bs_[i]);
+  }
+}
+
+void SteadyBlockVectorProblem::Assemble()
+{
+  AssembleForms();
+  FormFieldSystems();
+  BuildTrueOffsets();
+  BuildMonolithicSystem();
+  assembled_ = true;
+}
+
+
+void SteadyBlockVectorProblem::RecoverFieldSolutions()
+{
+  for (int i = 0; i < static_cast<int>(fields_.size()); ++i)
+  {
+    mfem::Vector xview(X_.GetData() + true_offsets_[i],
+                       true_offsets_[i + 1] - true_offsets_[i]);
+
+    *system_Xs_[i] = xview;
+
+    bilinear_forms_[i]->RecoverFEMSolution(
+        *system_Xs_[i],
+        *linear_forms_[i],
+        fields_[i]->X());
+  }
+}
+
+
+void SteadyBlockVectorProblem::Solve()
+{
+  if (!assembled_)
+  {
+    Assemble();
+  }
+
+  if (solver_opts_.use_gmres)
+  {
+    mfem::GSSmoother M(*A_);
+    mfem::GMRESSolver solver;
+    solver.SetOperator(*A_);
+    solver.SetPreconditioner(M);
+    solver.SetRelTol(solver_opts_.rel_tol);
+    solver.SetAbsTol(solver_opts_.abs_tol);
+    solver.SetMaxIter(solver_opts_.max_iter);
+    solver.SetPrintLevel(solver_opts_.print_level);
+    solver.Mult(B_, X_);
+  }
+  else
+  {
+    mfem::GSSmoother M(*A_);
+    mfem::PCG(*A_, M, B_, X_,
+              solver_opts_.print_level,
+              solver_opts_.max_iter,
+              solver_opts_.rel_tol,
+              solver_opts_.abs_tol);
+  }
+
+  RecoverFieldSolutions();
+}
+
 
 } // namespace gsheet3d

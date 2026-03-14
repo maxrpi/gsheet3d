@@ -54,6 +54,7 @@ add_library(gsheet3d_lib
   src/problems/steady_linear_vector_problem.cpp
   src/problems/steady_block_vector_problem.cpp
   src/terms/bulk_thermal_strain_term.cpp
+  src/utilities/data_utils.cpp
   src/utilities/io_utils.cpp
 )
 
@@ -104,6 +105,7 @@ if (BUILD_TESTING)
     tests/unit/test_material_db.cpp
     tests/unit/test_mp_units.cpp
     tests/unit/test_submesh_trace_map.cpp
+    tests/unit/test_block_vector_problem.cpp
     tests/unit/test_bulk_steady_elastic_problem.cpp
     tests/unit/test_bulk_steady_thermal_problem.cpp
     tests/unit/test_bulk_steady_thermomechanical_problem.cpp
