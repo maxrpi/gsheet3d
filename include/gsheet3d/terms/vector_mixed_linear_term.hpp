@@ -5,8 +5,6 @@
 namespace gsheet3d
 {
 
-
-
 struct VectorMixedLinearTerm
 {
   virtual ~VectorMixedLinearTerm() = default;
