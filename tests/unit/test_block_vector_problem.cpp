@@ -92,7 +92,7 @@ TEST_CASE("SteadyBlockVectorProblem solves two independent vector fields", "[blo
     // solve
     // -----------------------------
 
-    gsheet3d::SteadyBlockVectorProblem::SolverOptions opts({1000, 1.0e-18});
+    gsheet3d::SteadyBlockVectorProblem::SolverOptions opts({1000, 1.0e-20, 1.0e-20});
     problem.SetSolverOptions(opts);
     problem.Assemble();
     problem.Solve();

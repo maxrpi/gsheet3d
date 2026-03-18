@@ -22,6 +22,15 @@ public:
   int SheetElementToParentFace(int sheet_elem_id) const;
   int SheetElementToParentFaceOrientation(int sheet_elem_id) const;
 
+  void GetParentVDofsForSheetElement(const mfem::FiniteElementSpace& sheet_fes,
+                                     const mfem::FiniteElementSpace& parent_fes,
+                                     int sheet_el_id,
+                                     mfem::Array<int>& parent_vdofs) const;
+
+  void BuildSheetVdofToParentVdofMap(const mfem::FiniteElementSpace& sheet_fes,
+                                     const mfem::FiniteElementSpace& parent_fes,
+                                     mfem::Array<int>& sheet_to_parent_vdof) const;
+
 private:
   const EmbeddedSheet& sheet_;
 };

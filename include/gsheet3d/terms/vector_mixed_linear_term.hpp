@@ -12,7 +12,7 @@ struct VectorMixedLinearTerm
   // Contributes to a mixed bilinear form with:
   //   trial space = source field
   //   test  space = destination field
-  virtual void AddToMixedBilinearForm(mfem::MixedBilinearForm& a) const = 0;
+  virtual void AddMixedBilinearFormIntegrators(mfem::MixedBilinearForm& a) const = 0;
 };
 
 } // namespace gsheet3d

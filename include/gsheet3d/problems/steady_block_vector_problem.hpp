@@ -9,6 +9,7 @@
 #include "gsheet3d/fields/fields.hpp"
 #include "gsheet3d/problems/problem.hpp"
 #include "gsheet3d/terms/linear_term.hpp"
+#include "gsheet3d/terms/vector_mixed_linear_term.hpp"
 
 namespace gsheet3d
 {
@@ -28,6 +29,10 @@ public:
   explicit SteadyBlockVectorProblem(const std::vector<VectorField*>& fields);
 
   void AddTerm(int field_idx, const VectorLinearTerm& term);
+  void AddOffDiagonalTerm(int test_field_idx,
+                          int trial_field_idx,
+                          const VectorMixedLinearTerm& term);
+
   void AddEssentialBC(int field_idx, const VectorEssentialBC& bc);
   void AddNaturalBC(int field_idx, const VectorNaturalBC& bc);
 
@@ -44,6 +49,13 @@ private:
   {
     int field_idx;
     const VectorLinearTerm* term;
+  };
+
+  struct OffDiagonalTermEntry
+  {
+    int test_field_idx; // destination field
+    int trial_field_idx; // Source field
+    const VectorMixedLinearTerm* term;
   };
 
   struct EssentialBCEntry
@@ -63,15 +75,14 @@ private:
   void BuildFieldForms();
   void AssembleForms();
   void FormFieldSystems();
+  void FormOffDiagonalSystems();
   void BuildMonolithicSystem();
   void RecoverFieldSolutions();
 
-  mfem::Array<int> BuildBoundaryMarker(const mfem::Mesh& mesh,
-                                       const std::vector<int>& attrs) const;
-
   std::vector<VectorField*> fields_;
 
-  std::vector<TermEntry> terms_;
+  std::vector<TermEntry> diagonal_terms_;
+  std::vector<OffDiagonalTermEntry> off_diagonal_terms_;
   std::vector<EssentialBCEntry> essential_bcs_;
   std::vector<NaturalBCEntry> natural_bcs_;
 
@@ -79,6 +90,7 @@ private:
 
   // Assembled FE forms on each field
   std::vector<std::unique_ptr<mfem::BilinearForm>> bilinear_forms_;
+  std::vector<std::vector<std::unique_ptr<mfem::MixedBilinearForm>>> mixed_forms_;
   std::vector<std::unique_ptr<mfem::LinearForm>> linear_forms_;
   std::vector<mfem::Array<int>> ess_tdof_lists_;
 
@@ -86,6 +98,7 @@ private:
   std::vector<std::unique_ptr<mfem::SparseMatrix>> system_mats_;
   std::vector<std::unique_ptr<mfem::Vector>> system_Xs_;
   std::vector<std::unique_ptr<mfem::Vector>> system_Bs_;
+  std::vector<std::vector<mfem::OperatorHandle>> mixed_mats_;
 
   // Monolithic packed system
   mfem::Array<int> true_offsets_;
