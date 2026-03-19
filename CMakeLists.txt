@@ -103,6 +103,7 @@ if (BUILD_TESTING)
   enable_testing()
 
   add_executable(gsheet3d_tests
+    tests/unit/test_bulk_sheet_coupled_penalty_solve.cpp
     tests/unit/test_mp_units.cpp
     tests/unit/test_material_db.cpp
     tests/unit/test_embedded_sheets.cpp
@@ -117,6 +118,8 @@ if (BUILD_TESTING)
     tests/unit/test_bulk_vector_penalty_coupling.cpp
     tests/unit/test_bulk_sheet_trace_transfer.cpp
     tests/unit/test_bulk_sheet_field_transfer.cpp
+    tests/unit/test_bulk_sheet_penalty_term.cpp
+    tests/unit/test_bulk_sheet_penalty_enforcement.cpp
     tests/unit/test_submesh_vdof_map.cpp
   )
 

@@ -1,0 +1,269 @@
+#include <catch2/catch_test_macros.hpp>
+#include <cmath>
+
+#include "mfem.hpp"
+
+#include "gsheet3d/fields/fields.hpp"
+#include "gsheet3d/mesh/boundary_discovery.hpp"
+#include "gsheet3d/mesh/embedded_sheet.hpp"
+#include "gsheet3d/terms/bulk_sheet_penalty_term.hpp"
+#include "gsheet3d/mesh/trace_transfer.hpp"
+
+using namespace gsheet3d;
+
+namespace
+{
+
+double FrobeniusNormDiffTranspose(const mfem::SparseMatrix& A,
+                                  const mfem::SparseMatrix& B)
+{
+  MFEM_VERIFY(A.Height() == B.Width(), "Dimension mismatch.");
+  MFEM_VERIFY(A.Width()  == B.Height(), "Dimension mismatch.");
+
+  double sum = 0.0;
+
+  for (int i = 0; i < A.Height(); ++i)
+  {
+    for (int j = 0; j < A.Width(); ++j)
+    {
+      const double dij = A(i, j) - B(j, i);
+      sum += dij * dij;
+    }
+  }
+
+  return std::sqrt(sum);
+}
+
+} // namespace
+
+TEST_CASE("BulkSheetPenaltyTerm assembles symmetric coupled blocks",
+          "[terms][bulk-sheet][penalty][assembly]")
+{
+  constexpr int nx = 3;
+  constexpr int ny = 4;
+  constexpr int nz = 2;
+  constexpr int order = 2;
+  constexpr double penalty = 10.0;
+
+  mfem::Mesh bulk_mesh =
+      mfem::Mesh::MakeCartesian3D(nx, ny, nz,
+                                  mfem::Element::HEXAHEDRON,
+                                  1.0, 1.0, 1.0);
+
+  auto planes = find_cartesian_boundary_planes(bulk_mesh);
+  auto sheet = MakeBoundaryEmbeddedSheet(bulk_mesh, planes.zmax.attrs);
+
+  REQUIRE(sheet);
+  REQUIRE(sheet->Mesh().Dimension() == 2);
+
+  VectorField u_bulk("u_bulk", bulk_mesh, order);
+  VectorField u_sheet("u_sheet", sheet->Mesh(), order);
+
+  mfem::SparseMatrix A_bb(u_bulk.FESpace().GetVSize(),
+                          u_bulk.FESpace().GetVSize());
+  mfem::SparseMatrix A_bs(u_bulk.FESpace().GetVSize(),
+                          u_sheet.FESpace().GetVSize());
+  mfem::SparseMatrix A_sb(u_sheet.FESpace().GetVSize(),
+                          u_bulk.FESpace().GetVSize());
+  mfem::SparseMatrix A_ss(u_sheet.FESpace().GetVSize(),
+                          u_sheet.FESpace().GetVSize());
+
+  BulkSheetPenaltyTerm term(*sheet, penalty);
+  term.Assemble(u_bulk.FESpace(), u_sheet.FESpace(),
+                A_bb, A_bs, A_sb, A_ss);
+
+  A_bb.Finalize();
+  A_bs.Finalize();
+  A_sb.Finalize();
+  A_ss.Finalize();
+
+  REQUIRE(A_bb.NumNonZeroElems() > 0);
+  REQUIRE(A_bs.NumNonZeroElems() > 0);
+  REQUIRE(A_sb.NumNonZeroElems() > 0);
+  REQUIRE(A_ss.NumNonZeroElems() > 0);
+
+  REQUIRE(A_bs.Height() == A_sb.Width());
+  REQUIRE(A_bs.Width()  == A_sb.Height());
+
+  const double asym = FrobeniusNormDiffTranspose(A_bs, A_sb);
+  INFO("||A_bs - A_sb^T||_F = " << asym);
+
+  REQUIRE(asym < 1.0e-12);
+}
+
+
+namespace
+{
+
+double QuadForm(const mfem::SparseMatrix& A, const mfem::Vector& x)
+{
+  mfem::Vector y(A.Height());
+  A.Mult(x, y);
+  return x * y;
+}
+
+} // namespace
+
+TEST_CASE("BulkSheetPenaltyTerm has zero energy for zero displacement jump",
+          "[terms][bulk-sheet][penalty][energy]")
+{
+  constexpr int nx = 3;
+  constexpr int ny = 4;
+  constexpr int nz = 2;
+  constexpr int order = 2;
+  constexpr double penalty = 50.0;
+
+  mfem::Mesh bulk_mesh =
+      mfem::Mesh::MakeCartesian3D(nx, ny, nz,
+                                  mfem::Element::HEXAHEDRON,
+                                  1.0, 1.0, 1.0);
+
+  auto planes = find_cartesian_boundary_planes(bulk_mesh);
+  auto sheet = MakeBoundaryEmbeddedSheet(bulk_mesh, planes.zmax.attrs);
+
+  REQUIRE(sheet);
+
+  VectorField u_bulk("u_bulk", bulk_mesh, order);
+  VectorField u_sheet("u_sheet", sheet->Mesh(), order);
+
+  auto u_exact = [](const mfem::Vector& x, mfem::Vector& u)
+  {
+    u.SetSize(3);
+    u(0) = 1.0 + 2.0 * x(0);
+    u(1) = -3.0 + 1.0 * x(1);
+    u(2) = 4.0 - 1.0 * x(2);
+  };
+
+  mfem::VectorFunctionCoefficient u_exact_coeff(3, u_exact);
+
+  u_bulk.X().ProjectCoefficient(u_exact_coeff);
+  TransferParentToBoundarySubMesh(*sheet, u_bulk.X(), u_sheet.X());
+
+  mfem::SparseMatrix A_bb(u_bulk.FESpace().GetVSize(),
+                          u_bulk.FESpace().GetVSize());
+  mfem::SparseMatrix A_bs(u_bulk.FESpace().GetVSize(),
+                          u_sheet.FESpace().GetVSize());
+  mfem::SparseMatrix A_sb(u_sheet.FESpace().GetVSize(),
+                          u_bulk.FESpace().GetVSize());
+  mfem::SparseMatrix A_ss(u_sheet.FESpace().GetVSize(),
+                          u_sheet.FESpace().GetVSize());
+
+  BulkSheetPenaltyTerm term(*sheet, penalty);
+  term.Assemble(u_bulk.FESpace(), u_sheet.FESpace(),
+                A_bb, A_bs, A_sb, A_ss);
+
+  A_bb.Finalize();
+  A_bs.Finalize();
+  A_sb.Finalize();
+  A_ss.Finalize();
+
+  mfem::Vector x_bulk(u_bulk.X().Size());
+  mfem::Vector x_sheet(u_sheet.X().Size());
+
+  x_bulk = u_bulk.X();
+  x_sheet = u_sheet.X();
+
+  const double E_bb = QuadForm(A_bb, x_bulk);
+  const double E_ss = QuadForm(A_ss, x_sheet);
+
+  mfem::Vector y_bs(A_bs.Height());
+  A_bs.Mult(x_sheet, y_bs);
+  const double E_bs = x_bulk * y_bs;
+
+  mfem::Vector y_sb(A_sb.Height());
+  A_sb.Mult(x_bulk, y_sb);
+  const double E_sb = x_sheet * y_sb;
+
+  const double E_total = E_bb + E_bs + E_sb + E_ss;
+
+  INFO("E_bb    = " << E_bb);
+  INFO("E_bs    = " << E_bs);
+  INFO("E_sb    = " << E_sb);
+  INFO("E_ss    = " << E_ss);
+  INFO("E_total = " << E_total);
+
+  REQUIRE(std::abs(E_total) < 1.0e-10);
+}
+
+TEST_CASE("BulkSheetPenaltyTerm gives positive energy for nonzero displacement jump",
+          "[terms][bulk-sheet][penalty][energy]")
+{
+  constexpr int nx = 3;
+  constexpr int ny = 4;
+  constexpr int nz = 2;
+  constexpr int order = 2;
+  constexpr double penalty = 50.0;
+
+  mfem::Mesh bulk_mesh =
+      mfem::Mesh::MakeCartesian3D(nx, ny, nz,
+                                  mfem::Element::HEXAHEDRON,
+                                  1.0, 1.0, 1.0);
+
+  auto planes = find_cartesian_boundary_planes(bulk_mesh);
+  auto sheet = MakeBoundaryEmbeddedSheet(bulk_mesh, planes.zmax.attrs);
+
+  REQUIRE(sheet);
+
+  VectorField u_bulk("u_bulk", bulk_mesh, order);
+  VectorField u_sheet("u_sheet", sheet->Mesh(), order);
+
+  auto u_exact = [](const mfem::Vector& x, mfem::Vector& u)
+  {
+    u.SetSize(3);
+    u(0) = 1.0 + 2.0 * x(0);
+    u(1) = -3.0 + 1.0 * x(1);
+    u(2) = 4.0 - 1.0 * x(2);
+  };
+
+  mfem::VectorFunctionCoefficient u_exact_coeff(3, u_exact);
+
+  u_bulk.X().ProjectCoefficient(u_exact_coeff);
+  TransferParentToBoundarySubMesh(*sheet, u_bulk.X(), u_sheet.X());
+
+  // Introduce a jump.
+  for (int i = 0; i < u_sheet.X().Size(); i += 3)
+  {
+    u_sheet.X()(i) += 0.1;
+  }
+
+  mfem::SparseMatrix A_bb(u_bulk.FESpace().GetVSize(),
+                          u_bulk.FESpace().GetVSize());
+  mfem::SparseMatrix A_bs(u_bulk.FESpace().GetVSize(),
+                          u_sheet.FESpace().GetVSize());
+  mfem::SparseMatrix A_sb(u_sheet.FESpace().GetVSize(),
+                          u_bulk.FESpace().GetVSize());
+  mfem::SparseMatrix A_ss(u_sheet.FESpace().GetVSize(),
+                          u_sheet.FESpace().GetVSize());
+
+  BulkSheetPenaltyTerm term(*sheet, penalty);
+  term.Assemble(u_bulk.FESpace(), u_sheet.FESpace(),
+                A_bb, A_bs, A_sb, A_ss);
+
+  A_bb.Finalize();
+  A_bs.Finalize();
+  A_sb.Finalize();
+  A_ss.Finalize();
+
+  mfem::Vector x_bulk(u_bulk.X().Size());
+  mfem::Vector x_sheet(u_sheet.X().Size());
+
+  x_bulk = u_bulk.X();
+  x_sheet = u_sheet.X();
+
+  const double E_bb = QuadForm(A_bb, x_bulk);
+  const double E_ss = QuadForm(A_ss, x_sheet);
+
+  mfem::Vector y_bs(A_bs.Height());
+  A_bs.Mult(x_sheet, y_bs);
+  const double E_bs = x_bulk * y_bs;
+
+  mfem::Vector y_sb(A_sb.Height());
+  A_sb.Mult(x_bulk, y_sb);
+  const double E_sb = x_sheet * y_sb;
+
+  const double E_total = E_bb + E_bs + E_sb + E_ss;
+
+  INFO("E_total = " << E_total);
+
+  REQUIRE(E_total > 0.0);
+}
