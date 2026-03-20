@@ -9,6 +9,7 @@ function(gsheet3d_set_warnings target)
             -Wshadow
             -Wconversion
             -Wno-sign-conversion
+            -Wno-unused-parameter
             -Wdouble-promotion
             -Wformat=2
             -Wimplicit-fallthrough

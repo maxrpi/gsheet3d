@@ -137,7 +137,7 @@ TEST_CASE("Coupled bulk-sheet solve reproduces affine trace with bulk eliminated
   MembraneElasticityTerm sheet_elasticity(lambda_sheet, mu_sheet);
 
   mfem::BilinearForm a_sheet(&u_sheet.FESpace());
-  sheet_elasticity.AddToBilinearForm(a_sheet); // adapt if your API name differs
+  sheet_elasticity.AddBilinearFormIntegrators(a_sheet); 
   a_sheet.Assemble();
   a_sheet.Finalize();
 

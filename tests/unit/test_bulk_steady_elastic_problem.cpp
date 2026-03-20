@@ -21,16 +21,6 @@ void exact_u_affine(const mfem::Vector& x, mfem::Vector& u)
   u(2) =  0.03 * x(2);
 }
 
-void exact_u_thermal_uniform(const mfem::Vector& x, mfem::Vector& u)
-{
-  const double alpha = 2.0e-5;
-  const double deltaT = 50.0;
-
-  u.SetSize(3);
-  u(0) = alpha * deltaT * x(0);
-  u(1) = alpha * deltaT * x(1);
-  u(2) = alpha * deltaT * x(2);
-}
 } // namespace
 
 TEST_CASE("SteadyLinearVectorProblem solves 3D linear elasticity patch test",

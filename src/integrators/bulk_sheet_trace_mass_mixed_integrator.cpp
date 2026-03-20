@@ -4,7 +4,7 @@ namespace gsheet3d
 {
 
 BulkSheetTraceMassMixedIntegrator::BulkSheetTraceMassMixedIntegrator(
-    const mfem::Coefficient& coeff,
+    mfem::Coefficient& coeff,
     const SubMeshTraceMap& trace_map)
   : coeff_(coeff), trace_map_(trace_map)
 {
@@ -24,7 +24,7 @@ void BulkSheetTraceMassMixedIntegrator::AssembleElementMatrix2(
       trace_map_.SheetElementToParentBoundaryElement(sheet_elem_id);
 
   mfem::ElementTransformation* parent_trans =
-      trace_map_.ParentMesh().GetBdrElementTransformation(parent_bdr_elem_id);
+    trace_map_.GetParentBdrElementTransformation(parent_bdr_elem_id);
 
   MFEM_VERIFY(parent_trans != nullptr, "Parent boundary transformation is null.");
 

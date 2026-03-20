@@ -15,6 +15,7 @@ public:
 
   const mfem::SubMesh& SubMesh() const { return sheet_.Mesh(); }
   const mfem::Mesh& ParentMesh() const { return sheet_.ParentMesh(); }
+  mfem::ElementTransformation* GetParentBdrElementTransformation(int parent_bdr_elem_id) const;
 
   int NumSheetElements() const;
 

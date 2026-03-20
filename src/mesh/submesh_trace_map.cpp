@@ -17,6 +17,13 @@ int SubMeshTraceMap::NumSheetElements() const
   return sheet_.Mesh().GetNE();
 }
 
+mfem::ElementTransformation*
+SubMeshTraceMap::GetParentBdrElementTransformation(int parent_bdr_elem_id) const
+{
+  return const_cast<mfem::Mesh&>(sheet_.ParentMesh())
+      .GetBdrElementTransformation(parent_bdr_elem_id);
+}
+
 int SubMeshTraceMap::SheetElementToParentBoundaryElement(int sheet_elem_id) const
 {
   MFEM_VERIFY(sheet_elem_id >= 0 && sheet_elem_id < sheet_.Mesh().GetNE(),

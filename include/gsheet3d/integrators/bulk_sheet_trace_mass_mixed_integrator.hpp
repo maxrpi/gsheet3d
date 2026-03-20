@@ -6,19 +6,11 @@
 
 namespace gsheet3d
 {
-
-enum class TraceCouplingDirection
-{
-  BulkTrial_SheetTest, // rows = sheet test, cols = bulk trial
-  SheetTrial_BulkTest  // rows = bulk test,  cols = sheet trial
-};
-
 class BulkSheetTraceMassMixedIntegrator : public mfem::BilinearFormIntegrator
 {
 public:
-  BulkSheetTraceMassMixedIntegrator(const mfem::Coefficient& coeff,
-                                    const SubMeshTraceMap& trace_map,
-                                    TraceCouplingDirection direction);
+  BulkSheetTraceMassMixedIntegrator(mfem::Coefficient& coeff,
+                                    const SubMeshTraceMap& trace_map);
 
   void AssembleElementMatrix2(const mfem::FiniteElement& trial_fe,
                               const mfem::FiniteElement& test_fe,
@@ -26,9 +18,9 @@ public:
                               mfem::DenseMatrix& elmat) override;
 
 private:
-  const mfem::Coefficient& coeff_;
+  mfem::Coefficient& coeff_;
   const SubMeshTraceMap& trace_map_;
-  TraceCouplingDirection direction_;
 };
+
 
 } // namespace gsheet3d
