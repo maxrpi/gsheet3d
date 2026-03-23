@@ -58,6 +58,11 @@ void SteadyBlockVectorProblem::AddOffDiagonalTerm(int test_field_idx, int trial_
   off_diagonal_terms_.push_back({test_field_idx, trial_field_idx, &mixed_term});
 }
 
+void SteadyBlockVectorProblem::AddBlockTerm(const BlockCouplingTerm& term)
+{
+  block_terms_.push_back({&term});
+}
+
 void SteadyBlockVectorProblem::AddEssentialBC(int field_idx, const VectorEssentialBC& bc)
 {
   ValidateFieldIndex(field_idx);
@@ -68,6 +73,30 @@ void SteadyBlockVectorProblem::AddNaturalBC(int field_idx, const VectorNaturalBC
 {
   ValidateFieldIndex(field_idx);
   natural_bcs_.push_back({field_idx, &bc});
+}
+
+void SteadyBlockVectorProblem::InitializeBlockTermBlocks()
+{
+  const int n = static_cast<int>(fields_.size());
+
+  block_term_blocks_.clear();
+  block_term_blocks_.resize(n);
+  for (int i = 0; i < n; ++i)
+  {
+    block_term_blocks_[i].resize(n);
+  }
+
+  for (int test = 0; test < n; ++test)
+  {
+    const int test_size = system_Bs_[test]->Size();
+
+    for (int trial = 0; trial < n; ++trial)
+    {
+      const int trial_size = system_Xs_[trial]->Size();
+      block_term_blocks_[test][trial] =
+          std::make_unique<mfem::SparseMatrix>(test_size, trial_size);
+    }
+  }
 }
 
 
@@ -201,6 +230,36 @@ void SteadyBlockVectorProblem::AssembleForms()
   }
 }
 
+void SteadyBlockVectorProblem::AssembleBlockTerms()
+{
+  const int n = static_cast<int>(fields_.size());
+
+  std::vector<std::vector<mfem::SparseMatrix*>> blocks(n);
+  for (int i = 0; i < n; ++i)
+  {
+    blocks[i].resize(n, nullptr);
+    for (int j = 0; j < n; ++j)
+    {
+      blocks[i][j] = block_term_blocks_[i][j].get();
+    }
+  }
+
+  for (const auto& entry : block_terms_)
+  {
+    MFEM_VERIFY(entry.term != nullptr, "Null BlockCouplingTerm pointer.");
+    entry.term->AssembleBlockSystem(fields_, blocks);
+  }
+
+  for (int i = 0; i < n; ++i)
+  {
+    for (int j = 0; j < n; ++j)
+    {
+      MFEM_VERIFY(block_term_blocks_[i][j] != nullptr, "Null block term block.");
+      block_term_blocks_[i][j]->Finalize();
+    }
+  }
+}
+
 void SteadyBlockVectorProblem::FormOffDiagonalSystems()
 {
   const int n = static_cast<int>(fields_.size());
@@ -242,25 +301,61 @@ void SteadyBlockVectorProblem::FormOffDiagonalSystems()
 
 void SteadyBlockVectorProblem::BuildMonolithicSystem()
 {
+  const int n = static_cast<int>(fields_.size());
+
+  // --------------------------------------------------------------------------
+  // Main operator from diagonal + mixed terms
+  // --------------------------------------------------------------------------
   mfem::BlockMatrix block_A(true_offsets_);
 
-  for (int i = 0; i < static_cast<int>(fields_.size()); ++i)
+  for (int i = 0; i < n; ++i)
   {
     MFEM_VERIFY(system_mats_[i] != nullptr, "Field system matrix is null.");
     block_A.SetBlock(i, i, system_mats_[i].get());
   }
 
-  for (const auto& entry : off_diagonal_terms_)
+  for (int test = 0; test < n; ++test)
   {
-    const int test  = entry.test_field_idx;
-    const int trial = entry.trial_field_idx;
+    for (int trial = 0; trial < n; ++trial)
+    {
+      if (test == trial)
+      {
+        continue;
+      }
 
-    auto *sp = dynamic_cast<mfem::SparseMatrix*>(mixed_mats_[test][trial].Ptr());
-    MFEM_VERIFY(sp != nullptr, "Expected SparseMatrix in mixed block.");
-    block_A.SetBlock(test, trial, sp);
+      if (auto* sp = dynamic_cast<mfem::SparseMatrix*>(mixed_mats_[test][trial].Ptr()))
+      {
+        block_A.SetBlock(test, trial, sp);
+      }
+    }
   }
 
-  A_.reset(block_A.CreateMonolithic());
+  std::unique_ptr<mfem::SparseMatrix> A_main(block_A.CreateMonolithic());
+
+  if (!block_terms_.empty())
+  {
+    InitializeBlockTermBlocks();
+    AssembleBlockTerms();
+
+    mfem::BlockMatrix block_term_A(true_offsets_);
+    for (int test = 0; test < n; ++test)
+    {
+      for (int trial = 0; trial < n; ++trial)
+      {
+        block_term_A.SetBlock(test, trial, block_term_blocks_[test][trial].get());
+      }
+    }
+
+    std::unique_ptr<mfem::SparseMatrix> A_bt(block_term_A.CreateMonolithic());
+
+    mfem::SparseMatrix* A_sum = mfem::Add(1.0, *A_main, 1.0, *A_bt);
+    A_.reset(A_sum);
+  }
+  else
+  {
+    A_ = std::move(A_main);
+  }
+
 
   X_.SetSize(true_offsets_.Last());
   X_ = 0.0;
@@ -268,7 +363,7 @@ void SteadyBlockVectorProblem::BuildMonolithicSystem()
   B_.SetSize(true_offsets_.Last());
   B_ = 0.0;
 
-  for (int i = 0; i < static_cast<int>(fields_.size()); ++i)
+  for (int i = 0; i < n; ++i)
   {
     mfem::Vector xview(X_.GetData() + true_offsets_[i],
                        true_offsets_[i + 1] - true_offsets_[i]);

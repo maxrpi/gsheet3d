@@ -117,6 +117,7 @@ if (BUILD_TESTING)
     tests/unit/test_surface_steady_elastic_problem.cpp
     tests/unit/test_surface_steady_thermal_problem.cpp
     tests/unit/test_block_vector_problem.cpp
+    tests/unit/test_block_term_problem_assembly.cpp
     tests/unit/test_bulk_vector_penalty_coupling.cpp
     tests/unit/test_bulk_sheet_trace_transfer.cpp
     tests/unit/test_bulk_sheet_field_transfer.cpp

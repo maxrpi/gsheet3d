@@ -1,3 +1,4 @@
+#include "gsheet3d/fields/fields.hpp" 
 #include "gsheet3d/terms/bulk_sheet_penalty_term.hpp"
 
 namespace gsheet3d
@@ -21,6 +22,35 @@ BulkSheetPenaltyTerm::BulkSheetPenaltyTerm(const EmbeddedSheet& sheet,
 {
   MFEM_VERIFY(penalty_ != nullptr, "Owned penalty coefficient pointer is null.");
 }
+
+
+BulkSheetPenaltyTerm::BulkSheetPenaltyTerm(const EmbeddedSheet& sheet,
+                                           int bulk_field_idx,
+                                           int sheet_field_idx,
+                                           mfem::Coefficient& penalty)
+  : sheet_(sheet)
+  , trace_map_(sheet)
+  , bulk_field_idx_(bulk_field_idx)
+  , sheet_field_idx_(sheet_field_idx)
+  , penalty_(&penalty)
+{
+  MFEM_VERIFY(penalty_ != nullptr, "Penalty coefficient pointer is null.");
+}
+
+BulkSheetPenaltyTerm::BulkSheetPenaltyTerm(const EmbeddedSheet& sheet,
+                                           int bulk_field_idx,
+                                           int sheet_field_idx,
+                                           double penalty)
+  : sheet_(sheet)
+  , trace_map_(sheet)
+  , bulk_field_idx_(bulk_field_idx)
+  , sheet_field_idx_(sheet_field_idx)
+  , owned_penalty_(std::make_unique<mfem::ConstantCoefficient>(penalty))
+  , penalty_(owned_penalty_.get())
+{
+  MFEM_VERIFY(penalty_ != nullptr, "Owned penalty coefficient pointer is null.");
+}
+
 
 void BulkSheetPenaltyTerm::AssembleLocalVectorMass(const mfem::FiniteElement& fe,
                                                    mfem::ElementTransformation& Tr,
@@ -143,5 +173,43 @@ void BulkSheetPenaltyTerm::Assemble(const mfem::FiniteElementSpace& parent_fes,
     A_ss.AddSubMatrix(sheet_vdofs, sheet_vdofs, elmat);
   }
 }
+
+
+void BulkSheetPenaltyTerm::AssembleBlockSystem(
+    const std::vector<VectorField*>& fields,
+    std::vector<std::vector<mfem::SparseMatrix*>>& blocks) const
+{
+  MFEM_VERIFY(bulk_field_idx_ >= 0 &&
+              bulk_field_idx_ < static_cast<int>(fields.size()),
+              "bulk_field_idx out of range.");
+
+  MFEM_VERIFY(sheet_field_idx_ >= 0 &&
+              sheet_field_idx_ < static_cast<int>(fields.size()),
+              "sheet_field_idx out of range.");
+
+  MFEM_VERIFY(fields[bulk_field_idx_] != nullptr, "Bulk field pointer is null.");
+  MFEM_VERIFY(fields[sheet_field_idx_] != nullptr, "Sheet field pointer is null.");
+
+  MFEM_VERIFY(static_cast<int>(blocks.size()) == static_cast<int>(fields.size()),
+              "Block row count does not match field count.");
+  MFEM_VERIFY(static_cast<int>(blocks[bulk_field_idx_].size()) == static_cast<int>(fields.size()),
+              "Block column count does not match field count.");
+
+  mfem::SparseMatrix* A_bb = blocks[bulk_field_idx_][bulk_field_idx_];
+  mfem::SparseMatrix* A_bs = blocks[bulk_field_idx_][sheet_field_idx_];
+  mfem::SparseMatrix* A_sb = blocks[sheet_field_idx_][bulk_field_idx_];
+  mfem::SparseMatrix* A_ss = blocks[sheet_field_idx_][sheet_field_idx_];
+
+  MFEM_VERIFY(A_bb != nullptr, "Bulk-bulk block is null.");
+  MFEM_VERIFY(A_bs != nullptr, "Bulk-sheet block is null.");
+  MFEM_VERIFY(A_sb != nullptr, "Sheet-bulk block is null.");
+  MFEM_VERIFY(A_ss != nullptr, "Sheet-sheet block is null.");
+
+  const auto& bulk_fes  = fields[bulk_field_idx_]->FESpace();
+  const auto& sheet_fes = fields[sheet_field_idx_]->FESpace();
+
+  Assemble(bulk_fes, sheet_fes, *A_bb, *A_bs, *A_sb, *A_ss);
+}
+
 
 } // namespace gsheet3d

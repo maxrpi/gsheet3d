@@ -2,44 +2,57 @@
 
 #include <memory>
 
-#include "mfem.hpp"
-
 #include "gsheet3d/mesh/embedded_sheet.hpp"
 #include "gsheet3d/mesh/submesh_trace_map.hpp"
+#include "gsheet3d/terms/block_coupling_term.hpp"
+
+namespace mfem
+{
+class Coefficient;
+class ConstantCoefficient;
+class FiniteElement;
+class ElementTransformation;
+class FiniteElementSpace;
+class DenseMatrix;
+class SparseMatrix;
+}
 
 namespace gsheet3d
 {
 
-class BulkSheetPenaltyTerm
+class BulkSheetPenaltyTerm : public BlockCouplingTerm
 {
 public:
+  // Standalone constructors for direct assembly / tests
   BulkSheetPenaltyTerm(const EmbeddedSheet& sheet,
                        mfem::Coefficient& penalty);
 
   BulkSheetPenaltyTerm(const EmbeddedSheet& sheet,
                        double penalty);
 
-  // Assemble the penalty coupling contribution
-  //
-  //   ∫_Γ penalty * (u_b^Γ - u_s) · (v_b^Γ - v_s)
-  //
-  // into the four monolithic blocks:
-  //
-  //   [ A_bb  A_bs ]
-  //   [ A_sb  A_ss ]
-  //
-  // where:
-  //   - A_bb acts on parent/bulk vdofs
-  //   - A_ss acts on sheet vdofs
-  //   - A_bs couples bulk rows to sheet cols
-  //   - A_sb couples sheet rows to bulk cols
-  //
+  // Indexed constructors for SteadyBlockVectorProblem use
+  BulkSheetPenaltyTerm(const EmbeddedSheet& sheet,
+                       int bulk_field_idx,
+                       int sheet_field_idx,
+                       mfem::Coefficient& penalty);
+
+  BulkSheetPenaltyTerm(const EmbeddedSheet& sheet,
+                       int bulk_field_idx,
+                       int sheet_field_idx,
+                       double penalty);
+
+  // Low-level assembly (standalone / test use)
   void Assemble(const mfem::FiniteElementSpace& parent_fes,
                 const mfem::FiniteElementSpace& sheet_fes,
                 mfem::SparseMatrix& A_bb,
                 mfem::SparseMatrix& A_bs,
                 mfem::SparseMatrix& A_sb,
                 mfem::SparseMatrix& A_ss) const;
+
+  // Block-problem assembly (SteadyBlockVectorProblem)
+  void AssembleBlockSystem(
+      const std::vector<VectorField*>& fields,
+      std::vector<std::vector<mfem::SparseMatrix*>>& blocks) const override;
 
 private:
   void AssembleLocalVectorMass(const mfem::FiniteElement& fe,
@@ -48,9 +61,11 @@ private:
                                mfem::Ordering::Type ordering,
                                mfem::DenseMatrix& elmat) const;
 
-private:
   const EmbeddedSheet& sheet_;
   SubMeshTraceMap trace_map_;
+
+  int bulk_field_idx_  = -1;
+  int sheet_field_idx_ = -1;
 
   std::unique_ptr<mfem::ConstantCoefficient> owned_penalty_;
   mfem::Coefficient* penalty_ = nullptr;

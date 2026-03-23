@@ -10,6 +10,7 @@
 #include "gsheet3d/problems/problem.hpp"
 #include "gsheet3d/terms/linear_term.hpp"
 #include "gsheet3d/terms/vector_mixed_linear_term.hpp"
+#include "gsheet3d/terms/block_coupling_term.hpp"
 
 namespace gsheet3d
 {
@@ -32,6 +33,7 @@ public:
   void AddOffDiagonalTerm(int test_field_idx,
                           int trial_field_idx,
                           const VectorMixedLinearTerm& term);
+  void AddBlockTerm(const BlockCouplingTerm& term);
 
   void AddEssentialBC(int field_idx, const VectorEssentialBC& bc);
   void AddNaturalBC(int field_idx, const VectorNaturalBC& bc);
@@ -44,12 +46,23 @@ public:
   [[nodiscard]] int NumFields() const { return static_cast<int>(fields_.size()); }
   [[nodiscard]] const mfem::Array<int>& TrueOffsets() const { return true_offsets_; }
 
+  // Accessors
+  [[nodiscard]] const mfem::SparseMatrix& Matrix() const
+  {
+    MFEM_VERIFY(A_ != nullptr, "Monolithic matrix has not been assembled.");
+    return *A_;
+  }
+  [[nodiscard]] const mfem::Vector& RHS() const { return B_; }
+  [[nodiscard]] const mfem::Vector& SolutionVector() const { return X_; }
+
 private:
   struct TermEntry
   {
     int field_idx;
     const VectorLinearTerm* term;
   };
+
+  struct BlockTermEntry { const BlockCouplingTerm* term = nullptr; };
 
   struct OffDiagonalTermEntry
   {
@@ -79,10 +92,12 @@ private:
   void BuildMonolithicSystem();
   void RecoverFieldSolutions();
 
+
   std::vector<VectorField*> fields_;
 
   std::vector<TermEntry> diagonal_terms_;
   std::vector<OffDiagonalTermEntry> off_diagonal_terms_;
+  std::vector<BlockTermEntry> block_terms_;
   std::vector<EssentialBCEntry> essential_bcs_;
   std::vector<NaturalBCEntry> natural_bcs_;
 
@@ -99,6 +114,7 @@ private:
   std::vector<std::unique_ptr<mfem::Vector>> system_Xs_;
   std::vector<std::unique_ptr<mfem::Vector>> system_Bs_;
   std::vector<std::vector<mfem::OperatorHandle>> mixed_mats_;
+  std::vector<std::vector<std::unique_ptr<mfem::SparseMatrix>>> block_term_blocks_;
 
   // Monolithic packed system
   mfem::Array<int> true_offsets_;
@@ -106,6 +122,10 @@ private:
   mfem::Vector X_;
   mfem::Vector B_;
 
+  void InitializeBlockTermBlocks();
+  void AssembleBlockTerms();
+  void ApplyEssentialEliminationToBlockTermMatrix(mfem::SparseMatrix& A_bt,
+                                                mfem::Vector& B_bt) const;
   bool assembled_ = false;
 };
 
