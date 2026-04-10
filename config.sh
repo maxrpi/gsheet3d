@@ -24,4 +24,4 @@ cmake -S . -B build \
  -DBUILD_TESTING=${BUILD_TESTS} \
  -DMFEM_ROOT=${HOME}/externals/ \
  -DENABLE_SCOREC=${ENABLE_SCOREC} \
- -DCMAKE_PREFIX_PATH="${HOME}/externals/mp-units/2.5.0;${HOME}/externals/" 
+ -DCMAKE_PREFIX_PATH="${HOME}/externals/mp-units/2.5.0;${HOME}/externals"

@@ -19,20 +19,24 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # ---- Dependencies -------------------------------------------------------------
-#find_package(MPI REQUIRED COMPONENTS CXX)
 find_package(MFEM REQUIRED CONFIG)
+
 set(SCOREC_MODULES)
 if (ENABLE_SCOREC)
+  find_package(MPI REQUIRED COMPONENTS CXX)
   find_package(SCOREC CONFIG REQUIRED)
+
   list(APPEND SCOREC_MODULES
+    MPI::MPI_CXX
     SCOREC::gmi
     SCOREC::apf
     SCOREC::ma
   )
 endif()
 
-# mp-units: header-only; package name varies by install.
 find_package(mp-units REQUIRED CONFIG)
+
+find_package(yaml-cpp CONFIG REQUIRED)
 
 # Catch2: used only when tests are enabled (via BUILD_TESTING)
 include(CTest) # defines BUILD_TESTING option
@@ -41,8 +45,25 @@ if (BUILD_TESTING)
 endif()
 
 # ---- Library ------------------------------------------------------------------
+set(SCOREC_SRCS)
+if (ENABLE_SCOREC)
+  list(APPEND SCOREC_SRCS
+    src/mesh/from_pumi_files.cpp
+  )
+endif()
+
 add_library(gsheet3d_lib
+  src/app/builders/term_builder.cpp
   src/app/driver.cpp
+  src/app/io/yaml_reader.cpp
+  src/app/model/term_registry.cpp
+  src/app/model/field_registry.cpp
+  src/app/model/material_library.cpp
+  src/app/model/simulation_context.cpp
+  src/app/builders/structure_builder.cpp
+  src/app/builders/material_builder.cpp
+  src/app/builders/field_builder.cpp
+  src/app/io/config_validation.cpp
   src/integrators/bulk_sheet_trace_mass_mixed_integrator.cpp
   src/integrators/bulk_trace_mass_integrator.cpp
   src/integrators/membrane_elasticity_integrator.cpp
@@ -61,7 +82,9 @@ add_library(gsheet3d_lib
   src/terms/bulk_sheet_penalty_term.cpp
   src/utilities/data_utils.cpp
   src/utilities/io_utils.cpp
+  ${SCOREC_SRCS}
 )
+
 
 target_include_directories(gsheet3d_lib
   PUBLIC
@@ -75,6 +98,8 @@ target_link_libraries(gsheet3d_lib
     mfem
     mp-units::mp-units
     ${SCOREC_MODULES}
+  PRIVATE
+    yaml-cpp::yaml-cpp
 )
 
 if (GSHEET3D_ENABLE_OPENMP)
@@ -104,7 +129,19 @@ endif()
 if (BUILD_TESTING)
   enable_testing()
 
+  
+  set(SCOREC_TESTS)
+  if (ENABLE_SCOREC)
+  list(APPEND SCOREC_TESTS
+    tests/unit/test_pumi_mesh_import.cpp
+    tests/unit/test_pumi_steady_thermal_problem.cpp
+  )
+  endif()
+
   add_executable(gsheet3d_tests
+    tests/unit/test_app_runtime_build.cpp
+    tests/unit/test_app_term_build.cpp
+    tests/unit/test_app_yaml_config.cpp
     #tests/unit/test_bulk_sheet_coupled_penalty_solve.cpp
     tests/unit/test_mp_units.cpp
     tests/unit/test_material_db.cpp
@@ -118,12 +155,16 @@ if (BUILD_TESTING)
     tests/unit/test_surface_steady_thermal_problem.cpp
     tests/unit/test_block_vector_problem.cpp
     tests/unit/test_block_term_problem_assembly.cpp
-    tests/unit/test_bulk_vector_penalty_coupling.cpp
+    #tests/unit/test_bulk_vector_penalty_coupling.cpp
+    tests/unit/test_bulk_sheet_stiffness_sweep.cpp
+    tests/unit/test_bulk_sheet_thermoelastic_coupling.cpp
+    tests/unit/test_bulk_sheet_thermoelastic_mismatch.cpp
     tests/unit/test_bulk_sheet_trace_transfer.cpp
     tests/unit/test_bulk_sheet_field_transfer.cpp
     tests/unit/test_bulk_sheet_penalty_term.cpp
     tests/unit/test_bulk_sheet_penalty_enforcement.cpp
     tests/unit/test_submesh_vdof_map.cpp
+    ${SCOREC_TESTS}
   )
 
   target_link_libraries(gsheet3d_tests

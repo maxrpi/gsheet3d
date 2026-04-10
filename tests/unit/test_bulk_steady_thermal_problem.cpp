@@ -9,6 +9,7 @@
 #include "gsheet3d/problems/steady_linear_scalar_problem.hpp"
 #include "gsheet3d/terms/bulk_diffusion_term.hpp"
 #include "gsheet3d/utilities/io_utils.hpp"
+#include "gsheet3d/core/mfem_array_utils.hpp"
 
 namespace
 {

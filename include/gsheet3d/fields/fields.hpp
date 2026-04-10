@@ -27,6 +27,7 @@ struct ScalarField
   const mfem::FiniteElementSpace& FESpace() const{ return *fes; }
   mfem::Mesh& Mesh() { return mesh; }
   const mfem::Mesh& Mesh() const { return mesh; }
+  const std::string Name() const {return name;}
 
   std::string name;
   mfem::Mesh &mesh;
@@ -56,6 +57,7 @@ struct VectorField
   const mfem::FiniteElementSpace& FESpace() const{ return *fes; }
   mfem::Mesh& Mesh() { return mesh; }
   const mfem::Mesh& Mesh() const { return mesh; }
+  const std::string Name() const {return name;}
 
   std::string name;
   mfem::Mesh &mesh;

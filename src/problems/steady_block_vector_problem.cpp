@@ -99,6 +99,38 @@ void SteadyBlockVectorProblem::InitializeBlockTermBlocks()
   }
 }
 
+void SteadyBlockVectorProblem::ApplyEssentialEliminationToBlockTermMatrix(
+    mfem::SparseMatrix& A_bt,
+    mfem::Vector& B_bt) const
+{
+  B_bt.SetSize(true_offsets_.Last());
+  B_bt = 0.0;
+
+  for (int field = 0; field < static_cast<int>(fields_.size()); ++field)
+  {
+    mfem::Vector x_true;
+    fields_[field]->X().GetTrueDofs(x_true);
+
+    MFEM_VERIFY(x_true.Size() == fields_[field]->FESpace().GetTrueVSize(),
+                "True dof vector has unexpected size.");
+
+    for (int k = 0; k < ess_tdof_lists_[field].Size(); ++k)
+    {
+      const int tdof = ess_tdof_lists_[field][k];
+      const int global_tdof = true_offsets_[field] + tdof;
+
+      MFEM_VERIFY(tdof >= 0 && tdof < x_true.Size(),
+                  "Essential tdof index out of range.");
+
+      // Zero row/column contribution from this block-term matrix and push the
+      // prescribed-value contribution into B_bt. We keep diagonal contribution
+      // at zero here because the main field systems already carry the BC
+      // enforcement structure.
+      A_bt.EliminateRowCol(global_tdof, x_true(tdof), B_bt);
+    }
+  }
+}
+
 
 void SteadyBlockVectorProblem::BuildTrueOffsets()
 {
@@ -108,7 +140,12 @@ void SteadyBlockVectorProblem::BuildTrueOffsets()
   for (int i = 0; i < static_cast<int>(fields_.size()); ++i)
   {
     MFEM_VERIFY(system_Xs_[i] != nullptr, "Field system has not been formed.");
-    true_offsets_[i + 1] = true_offsets_[i] + system_Xs_[i]->Size();
+
+    const int true_size = fields_[i]->FESpace().GetTrueVSize();
+    MFEM_VERIFY(system_Xs_[i]->Size() == true_size,
+                "Reduced system size does not match field true size.");
+
+    true_offsets_[i + 1] = true_offsets_[i] + true_size;
   }
 }
 
@@ -332,6 +369,16 @@ void SteadyBlockVectorProblem::BuildMonolithicSystem()
 
   std::unique_ptr<mfem::SparseMatrix> A_main(block_A.CreateMonolithic());
 
+  mfem::Vector B_main(true_offsets_.Last());
+  B_main = 0.0;
+
+  for (int i = 0; i < n; ++i)
+  {
+    mfem::Vector bview(B_main.GetData() + true_offsets_[i],
+                       true_offsets_[i + 1] - true_offsets_[i]);
+    bview = *system_Bs_[i];
+  }
+
   if (!block_terms_.empty())
   {
     InitializeBlockTermBlocks();
@@ -348,30 +395,32 @@ void SteadyBlockVectorProblem::BuildMonolithicSystem()
 
     std::unique_ptr<mfem::SparseMatrix> A_bt(block_term_A.CreateMonolithic());
 
+    mfem::Vector B_bt;
+    ApplyEssentialEliminationToBlockTermMatrix(*A_bt, B_bt);
+
     mfem::SparseMatrix* A_sum = mfem::Add(1.0, *A_main, 1.0, *A_bt);
     A_.reset(A_sum);
+
+    B_.SetSize(true_offsets_.Last());
+    B_ = B_main;
+    B_ += B_bt;
   }
   else
   {
     A_ = std::move(A_main);
-  }
 
+    B_.SetSize(true_offsets_.Last());
+    B_ = B_main;
+  }
 
   X_.SetSize(true_offsets_.Last());
   X_ = 0.0;
-
-  B_.SetSize(true_offsets_.Last());
-  B_ = 0.0;
 
   for (int i = 0; i < n; ++i)
   {
     mfem::Vector xview(X_.GetData() + true_offsets_[i],
                        true_offsets_[i + 1] - true_offsets_[i]);
     xview = *system_Xs_[i];
-
-    mfem::Vector bview(B_.GetData() + true_offsets_[i],
-                       true_offsets_[i + 1] - true_offsets_[i]);
-    bview = *system_Bs_[i];
   }
 }
 

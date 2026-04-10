@@ -1,0 +1,88 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include "gsheet3d/app/builders/term_builder.hpp"
+#include "gsheet3d/app/run/runtime_build.hpp"
+
+TEST_CASE("App thermoelastic runtime build creates expected owned terms",
+          "[app][runtime][terms]")
+{
+  using namespace gsheet3d::app;
+
+  ProblemConfig cfg;
+  cfg.name = "film_substrate_terms";
+
+  cfg.formulation.regime = FormulationRegime::Steady;
+
+  cfg.structure.type = StructureType::ToastAndJam;
+  cfg.structure.bulk_layers = {
+      BulkLayerConfig{
+          .id = "substrate",
+          .thickness = 0.2,
+          .in_plane_size = Vec2{1.0, 1.0},
+          .material = "substrate_mat"}};
+
+  SheetConfig film;
+  film.id = "film";
+  film.material = "film_mat";
+  film.placement.face = "zmax";
+  cfg.structure.sheets.push_back(film);
+
+  cfg.mesh.bulk.nx = 4;
+  cfg.mesh.bulk.ny = 4;
+  cfg.mesh.bulk.nz_per_layer = {2};
+  cfg.mesh.sheet_default.nx = 4;
+  cfg.mesh.sheet_default.ny = 4;
+
+  MaterialConfig substrate_mat;
+  substrate_mat.bulk_mechanical = ConstitutiveModelConfig{
+      .constitutive_model = "isotropic_linear_elastic",
+      .parameters = {{"E", 1000.0}, {"nu", 0.25}}};
+  substrate_mat.bulk_thermoelastic = ConstitutiveModelConfig{
+      .constitutive_model = "thermal_strain",
+      .parameters = {{"alpha", 1.0e-3}, {"T_ref", 0.0}}};
+
+  MaterialConfig film_mat;
+  film_mat.sheet_mechanical = ConstitutiveModelConfig{
+      .constitutive_model = "membrane_linear_elastic",
+      .parameters = {{"E", 1000.0}, {"nu", 0.25}, {"thickness", 1.0}}};
+  film_mat.sheet_thermoelastic = ConstitutiveModelConfig{
+      .constitutive_model = "membrane_thermal_strain",
+      .parameters = {{"alpha", 1.0e-3}, {"T_ref", 0.0}}};
+
+  cfg.materials["substrate_mat"] = substrate_mat;
+  cfg.materials["film_mat"] = film_mat;
+
+  cfg.couplings.mechanical.push_back(
+      MechanicalCouplingEntry{
+          .sheet = "film",
+          .model = CouplingModel::PenaltyDisplacementContinuity,
+          .parameters = {{"penalty", 1.0e8}}});
+
+  cfg.boundary_conditions.mechanical.push_back(
+      MechanicalBoundaryConditionConfig{
+          .region = RegionConfig{.face = "zmin"},
+          .type = BoundaryConditionType::Essential,
+          .components = {"x", "y", "z"},
+          .value = {0.0, 0.0, 0.0},
+          .parameters = {}});
+
+  cfg.outputs.directory = "outputs/demo";
+  cfg.outputs.fields = {
+      "bulk_temperature",
+      "bulk_displacement",
+      "film_temperature",
+      "film_displacement"};
+  cfg.outputs.format.mesh = OutputFormat::VTK;
+  cfg.outputs.format.fields = OutputFormat::VTK;
+
+  auto ctx = RuntimeBuild::BuildThermoelasticContext(cfg);
+
+  CHECK(ctx.terms.HasVectorLinear("bulk_elasticity"));
+  CHECK(ctx.terms.HasVectorLinear("bulk_thermal_strain"));
+  CHECK(ctx.terms.HasVectorLinear("sheet_elasticity"));
+  CHECK(ctx.terms.HasVectorLinear("sheet_thermal_strain"));
+  CHECK(ctx.terms.HasBlockCoupling("bulk_sheet_penalty"));
+
+  CHECK(ctx.terms.AllVectorLinear().size() == 4);
+  CHECK(ctx.terms.AllBlockCoupling().size() == 1);
+}

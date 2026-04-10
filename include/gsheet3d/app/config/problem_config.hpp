@@ -1,0 +1,265 @@
+#pragma once
+
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace gsheet3d::app
+{
+
+enum class StructureType
+{
+  Sandwich,
+  ToastAndJam
+};
+
+enum class FormulationRegime
+{
+  Steady,
+  Transient
+};
+
+enum class LinearSolverType
+{
+  Direct,
+  Iterative
+};
+
+enum class LinearSolverMethod
+{
+  UMFPACK,
+  CG,
+  MINRES,
+  GMRES
+};
+
+enum class OutputFormat
+{
+  VTK
+};
+
+enum class BoundaryConditionType
+{
+  Essential,
+  Neumann,
+  Convective
+};
+
+enum class CouplingModel
+{
+  ThermalExchange,
+  PenaltyDisplacementContinuity
+};
+
+struct Vec3
+{
+  double x = 0.0;
+  double y = 0.0;
+  double z = 0.0;
+};
+
+struct Vec2
+{
+  double x = 0.0;
+  double y = 0.0;
+};
+
+struct BulkCells
+{
+  int nx = 1;
+  int ny = 1;
+  int nz = 1;
+};
+
+struct SheetCells
+{
+  int nx = 1;
+  int ny = 1;
+};
+
+struct TimeConfig
+{
+  double t0 = 0.0;
+  double t_end = 0.0;
+  double dt = 0.0;
+};
+
+struct ThermalBodySourceConfig
+{
+  std::string region_id;
+  double value = 0.0;
+};
+
+struct FormulationConfig
+{
+  FormulationRegime regime = FormulationRegime::Steady;
+  TimeConfig time;
+  std::vector<ThermalBodySourceConfig> thermal_body_sources;
+};
+
+struct BulkLayerConfig
+{
+  std::string id;
+  double thickness = 0.0;
+  Vec2 in_plane_size;
+  std::string material;
+};
+
+struct SheetPlacementConfig
+{
+  std::optional<std::string> face;
+  std::optional<std::vector<std::string>> between;
+};
+
+struct SheetConfig
+{
+  std::string id;
+  SheetPlacementConfig placement;
+  std::string material;
+};
+
+struct StructureConfig
+{
+  StructureType type = StructureType::ToastAndJam;
+  std::vector<BulkLayerConfig> bulk_layers;
+  std::vector<SheetConfig> sheets;
+};
+
+struct BulkMeshConfig
+{
+  int nx = 1;
+  int ny = 1;
+  std::vector<int> nz_per_layer;
+};
+
+struct SheetMeshDefaultConfig
+{
+  int nx = 1;
+  int ny = 1;
+};
+
+struct SheetMeshOverrideConfig
+{
+  std::string sheet_id;
+  int nx = 1;
+  int ny = 1;
+};
+
+struct MeshConfig
+{
+  BulkMeshConfig bulk;
+  SheetMeshDefaultConfig sheet_default;
+  std::vector<SheetMeshOverrideConfig> sheet_overrides;
+};
+
+struct ConstitutiveModelConfig
+{
+  std::string constitutive_model;
+  std::map<std::string, double> parameters;
+};
+
+struct MaterialConfig
+{
+  std::optional<ConstitutiveModelConfig> bulk_thermal;
+  std::optional<ConstitutiveModelConfig> bulk_mechanical;
+  std::optional<ConstitutiveModelConfig> bulk_thermoelastic;
+
+  std::optional<ConstitutiveModelConfig> sheet_thermal;
+  std::optional<ConstitutiveModelConfig> sheet_mechanical;
+  std::optional<ConstitutiveModelConfig> sheet_thermoelastic;
+};
+
+struct ThermalCouplingEntry
+{
+  std::string sheet;
+  CouplingModel model = CouplingModel::ThermalExchange;
+  std::map<std::string, double> parameters;
+};
+
+struct MechanicalCouplingEntry
+{
+  std::string sheet;
+  CouplingModel model = CouplingModel::PenaltyDisplacementContinuity;
+  std::map<std::string, double> parameters;
+};
+
+struct CouplingConfig
+{
+  std::vector<ThermalCouplingEntry> thermal;
+  std::vector<MechanicalCouplingEntry> mechanical;
+};
+
+struct RegionConfig
+{
+  std::optional<std::string> face;
+  std::optional<std::string> bulk;
+  std::optional<std::string> sheet;
+};
+
+struct ThermalBoundaryConditionConfig
+{
+  RegionConfig region;
+  BoundaryConditionType type = BoundaryConditionType::Essential;
+  std::optional<double> value;
+  std::map<std::string, double> parameters;
+};
+
+struct MechanicalBoundaryConditionConfig
+{
+  RegionConfig region;
+  BoundaryConditionType type = BoundaryConditionType::Essential;
+  std::vector<std::string> components;
+  std::vector<double> value;
+  std::map<std::string, double> parameters;
+};
+
+struct BoundaryConditionConfig
+{
+  std::vector<ThermalBoundaryConditionConfig> thermal;
+  std::vector<MechanicalBoundaryConditionConfig> mechanical;
+};
+
+struct LinearSolverConfig
+{
+  LinearSolverType type = LinearSolverType::Iterative;
+  LinearSolverMethod method = LinearSolverMethod::MINRES;
+  double relative_tolerance = 1.0e-10;
+  double absolute_tolerance = 1.0e-14;
+  int max_iterations = 500;
+  int print_level = 1;
+};
+
+struct SolverConfig
+{
+  LinearSolverConfig linear;
+};
+
+struct OutputFormatConfig
+{
+  OutputFormat mesh = OutputFormat::VTK;
+  OutputFormat fields = OutputFormat::VTK;
+};
+
+struct OutputConfig
+{
+  std::string directory = "outputs";
+  std::vector<std::string> fields;
+  OutputFormatConfig format;
+  std::vector<std::string> derived;
+};
+
+struct ProblemConfig
+{
+  std::string name;
+  FormulationConfig formulation;
+  StructureConfig structure;
+  MeshConfig mesh;
+  std::map<std::string, MaterialConfig> materials;
+  CouplingConfig couplings;
+  BoundaryConditionConfig boundary_conditions;
+  SolverConfig solver;
+  OutputConfig outputs;
+};
+
+} // namespace gsheet3d::app
