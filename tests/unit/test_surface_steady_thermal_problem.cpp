@@ -5,7 +5,7 @@
 #include "gsheet3d/fields/fields.hpp"
 #include "gsheet3d/problems/steady_linear_scalar_problem.hpp"
 #include "gsheet3d/terms/surface_diffusion_term.hpp"
-#include "gsheet3d/mesh/embedded_sheet.hpp"
+#include "gsheet3d/mesh/boundary_sheet.hpp"
 #include "gsheet3d/mesh/boundary_discovery.hpp"
 #include "gsheet3d/bc/bc.hpp"
 
@@ -40,7 +40,7 @@ TEST_CASE("Steady linear scalar problem solves on embedded surface submesh",
                                   lx, ly, lz);
 
   auto cart_bdr = gsheet3d::find_cartesian_boundary_planes(bulk_mesh);
-  auto sheet = gsheet3d::MakeBoundaryEmbeddedSheet(bulk_mesh, cart_bdr.zmax.attrs);
+  auto sheet = gsheet3d::MakeBoundarySheet(bulk_mesh, cart_bdr.zmax.attrs);
 
   REQUIRE(sheet);
   REQUIRE(sheet->Mesh().Dimension() == 2);

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "mfem.hpp"
-#include "gsheet3d/mesh/embedded_sheet.hpp"
+#include "gsheet3d/mesh/boundary_sheet.hpp"
 
 namespace gsheet3d
 {
@@ -9,9 +9,9 @@ namespace gsheet3d
 class SubMeshTraceMap
 {
 public:
-  explicit SubMeshTraceMap(const EmbeddedSheet& sheet);
+  explicit SubMeshTraceMap(const BoundarySheet& sheet);
 
-  const EmbeddedSheet& Sheet() const { return sheet_; }
+  const BoundarySheet& Sheet() const { return sheet_; }
 
   const mfem::SubMesh& SubMesh() const { return sheet_.Mesh(); }
   const mfem::Mesh& ParentMesh() const { return sheet_.ParentMesh(); }
@@ -33,7 +33,7 @@ public:
                                      mfem::Array<int>& sheet_to_parent_vdof) const;
 
 private:
-  const EmbeddedSheet& sheet_;
+  const BoundarySheet& sheet_;
 };
 
 } // namespace gsheet3d

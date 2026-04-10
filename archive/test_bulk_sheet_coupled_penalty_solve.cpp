@@ -9,7 +9,7 @@
 #include "gsheet3d/terms/bulk_sheet_penalty_term.hpp"
 #include "gsheet3d/bc/bc.hpp"
 #include "gsheet3d/mesh/boundary_discovery.hpp"
-#include "gsheet3d/mesh/embedded_sheet.hpp"
+#include "gsheet3d/mesh/boundary_sheet.hpp"
 #include "gsheet3d/mesh/trace_transfer.hpp"
 #include "gsheet3d/utilities/data_utils.hpp"
 
@@ -75,7 +75,7 @@ TEST_CASE("Coupled bulk-sheet solve reproduces affine trace with bulk eliminated
   mfem::VectorFunctionCoefficient u_exact_coeff(3, u_exact);
 
   auto planes = gsheet3d::find_cartesian_boundary_planes(bulk_mesh, 1.0e-10);
-  auto sheet = gsheet3d::MakeBoundaryEmbeddedSheet(bulk_mesh, planes.zmax.attrs);
+  auto sheet = gsheet3d::MakeBoundarySheet(bulk_mesh, planes.zmax.attrs);
 
   REQUIRE(sheet);
   REQUIRE(sheet->Mesh().Dimension() == 2);

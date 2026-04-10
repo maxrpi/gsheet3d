@@ -5,7 +5,7 @@
 
 #include "mfem.hpp"
 
-#include "gsheet3d/mesh/embedded_sheet.hpp"
+#include "gsheet3d/mesh/boundary_sheet.hpp"
 #include "gsheet3d/mesh/submesh_trace_map.hpp"
 #include "gsheet3d/mesh/boundary_discovery.hpp"
 
@@ -26,7 +26,7 @@ TEST_CASE("Boundary SubMesh preserves parent vertex coordinates",
                                   lx, ly, lz);
 
   auto cart_bdr = gsheet3d::find_cartesian_boundary_planes(bulk_mesh);
-  auto sheet = gsheet3d::MakeBoundaryEmbeddedSheet(bulk_mesh, cart_bdr.zmax.attrs);
+  auto sheet = gsheet3d::MakeBoundarySheet(bulk_mesh, cart_bdr.zmax.attrs);
 
   REQUIRE(sheet);
   REQUIRE(sheet->Mesh().Dimension() == 2);

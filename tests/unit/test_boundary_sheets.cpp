@@ -1,18 +1,18 @@
 #include "catch2/catch_test_macros.hpp"
 #include "catch2/catch_approx.hpp"
 
-#include "gsheet3d/mesh/embedded_sheet.hpp"
+#include "gsheet3d/mesh/boundary_sheet.hpp"
 #include "gsheet3d/mesh/boundary_discovery.hpp"
 
 #include "mfem.hpp"
 
-TEST_CASE("EmbeddedSheet extracts top boundary as 2D submesh", "[mesh][embedded_sheet]")
+TEST_CASE("BoundarySheet extracts top boundary as 2D submesh", "[mesh][boundary_sheet]")
 {
   mfem::Mesh mesh = mfem::Mesh::MakeCartesian3D(
       2, 3, 4, mfem::Element::HEXAHEDRON, 1.0, 2.0, 3.0);
 
   auto boundaries = gsheet3d::find_cartesian_boundary_planes(mesh);
-  auto sheet = gsheet3d::MakeBoundaryEmbeddedSheet(mesh, boundaries.zmax.attrs);
+  auto sheet = gsheet3d::MakeBoundarySheet(mesh, boundaries.zmax.attrs);
 
   REQUIRE(sheet);
   CHECK(&sheet->ParentMesh() == &mesh);

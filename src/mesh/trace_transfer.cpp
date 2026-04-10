@@ -7,7 +7,7 @@
 namespace gsheet3d
 {
 
-void TransferParentToBoundarySubMesh(const EmbeddedSheet& sheet,
+void TransferParentToBoundarySubMesh(const BoundarySheet& sheet,
                                      const mfem::GridFunction& parent_gf,
                                      mfem::GridFunction& sheet_gf)
 {
@@ -18,14 +18,14 @@ void TransferParentToBoundarySubMesh(const EmbeddedSheet& sheet,
   MFEM_VERIFY(sheet_gf.FESpace() != nullptr, "sheet_gf has null FESpace.");
 
   MFEM_VERIFY(parent_gf.FESpace()->GetMesh() == &sheet.ParentMesh(),
-              "parent_gf is not defined on the EmbeddedSheet parent mesh.");
+              "parent_gf is not defined on the BoundarySheet parent mesh.");
   MFEM_VERIFY(sheet_gf.FESpace()->GetMesh() == &sheet.Mesh(),
-              "sheet_gf is not defined on the EmbeddedSheet mesh.");
+              "sheet_gf is not defined on the BoundarySheet mesh.");
 
   mfem::SubMesh::Transfer(parent_gf, sheet_gf);
 }
 
-void UpdateBoundarySubMeshFieldFromParentDofs(const EmbeddedSheet& sheet,
+void UpdateBoundarySubMeshFieldFromParentDofs(const BoundarySheet& sheet,
                                               const mfem::GridFunction& parent_gf,
                                               mfem::GridFunction& sheet_gf)
 {
@@ -36,9 +36,9 @@ void UpdateBoundarySubMeshFieldFromParentDofs(const EmbeddedSheet& sheet,
   MFEM_VERIFY(sheet_fes  != nullptr, "sheet_gf has null FESpace.");
 
   MFEM_VERIFY(parent_fes->GetMesh() == &sheet.ParentMesh(),
-              "parent_gf is not defined on the EmbeddedSheet parent mesh.");
+              "parent_gf is not defined on the BoundarySheet parent mesh.");
   MFEM_VERIFY(sheet_fes->GetMesh() == &sheet.Mesh(),
-              "sheet_gf is not defined on the EmbeddedSheet mesh.");
+              "sheet_gf is not defined on the BoundarySheet mesh.");
 
   MFEM_VERIFY(sheet.Mesh().GetFrom() == mfem::SubMesh::From::Boundary,
               "UpdateBoundarySubMeshFieldFromParentDofs requires a boundary-created SubMesh.");

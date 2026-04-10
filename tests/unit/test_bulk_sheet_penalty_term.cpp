@@ -5,7 +5,7 @@
 
 #include "gsheet3d/fields/fields.hpp"
 #include "gsheet3d/mesh/boundary_discovery.hpp"
-#include "gsheet3d/mesh/embedded_sheet.hpp"
+#include "gsheet3d/mesh/boundary_sheet.hpp"
 #include "gsheet3d/terms/bulk_sheet_penalty_term.hpp"
 #include "gsheet3d/mesh/trace_transfer.hpp"
 
@@ -51,7 +51,7 @@ TEST_CASE("BulkSheetPenaltyTerm assembles symmetric coupled blocks",
                                   1.0, 1.0, 1.0);
 
   auto planes = find_cartesian_boundary_planes(bulk_mesh);
-  auto sheet = MakeBoundaryEmbeddedSheet(bulk_mesh, planes.zmax.attrs);
+  auto sheet = MakeBoundarySheet(bulk_mesh, planes.zmax.attrs);
 
   REQUIRE(sheet);
   REQUIRE(sheet->Mesh().Dimension() == 2);
@@ -119,7 +119,7 @@ TEST_CASE("BulkSheetPenaltyTerm has zero energy for zero displacement jump",
                                   1.0, 1.0, 1.0);
 
   auto planes = find_cartesian_boundary_planes(bulk_mesh);
-  auto sheet = MakeBoundaryEmbeddedSheet(bulk_mesh, planes.zmax.attrs);
+  auto sheet = MakeBoundarySheet(bulk_mesh, planes.zmax.attrs);
 
   REQUIRE(sheet);
 
@@ -200,7 +200,7 @@ TEST_CASE("BulkSheetPenaltyTerm gives positive energy for nonzero displacement j
                                   1.0, 1.0, 1.0);
 
   auto planes = find_cartesian_boundary_planes(bulk_mesh);
-  auto sheet = MakeBoundaryEmbeddedSheet(bulk_mesh, planes.zmax.attrs);
+  auto sheet = MakeBoundarySheet(bulk_mesh, planes.zmax.attrs);
 
   REQUIRE(sheet);
 

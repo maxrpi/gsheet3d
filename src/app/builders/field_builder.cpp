@@ -37,7 +37,7 @@ void FieldBuilder::BuildSheetFields(SimulationContext& ctx, const Options& opts)
 {
   for (const auto& sheet_cfg : ctx.config.structure.sheets)
   {
-    EmbeddedSheet& sheet = ctx.RequireSheet(sheet_cfg.id);
+    BoundarySheet& sheet = ctx.RequireSheet(sheet_cfg.id);
 
     const std::string disp_name = sheet_cfg.id + "_displacement";
     const std::string temp_name = sheet_cfg.id + "_temperature";

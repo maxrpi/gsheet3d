@@ -71,7 +71,7 @@ add_library(gsheet3d_lib
   src/integrators/vector_mass_mixed_integrator.cpp
   src/mesh/interface_extractor.cpp
   src/mesh/boundary_discovery.cpp
-  src/mesh/embedded_sheet.cpp
+  src/mesh/boundary_sheet.cpp
   src/mesh/mesh_io.cpp
   src/mesh/submesh_trace_map.cpp
   src/mesh/trace_transfer.cpp
@@ -145,7 +145,7 @@ if (BUILD_TESTING)
     #tests/unit/test_bulk_sheet_coupled_penalty_solve.cpp
     tests/unit/test_mp_units.cpp
     tests/unit/test_material_db.cpp
-    tests/unit/test_embedded_sheets.cpp
+    tests/unit/test_boundary_sheets.cpp
     tests/unit/test_interface_maps.cpp
     tests/unit/test_submesh_trace_map.cpp
     tests/unit/test_bulk_steady_elastic_problem.cpp

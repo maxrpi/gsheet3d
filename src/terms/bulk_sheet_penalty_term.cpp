@@ -4,7 +4,7 @@
 namespace gsheet3d
 {
 
-BulkSheetPenaltyTerm::BulkSheetPenaltyTerm(const EmbeddedSheet& sheet,
+BulkSheetPenaltyTerm::BulkSheetPenaltyTerm(const BoundarySheet& sheet,
                                            mfem::Coefficient& penalty)
   : sheet_(sheet)
   , trace_map_(sheet)
@@ -13,7 +13,7 @@ BulkSheetPenaltyTerm::BulkSheetPenaltyTerm(const EmbeddedSheet& sheet,
   MFEM_VERIFY(penalty_ != nullptr, "Penalty coefficient pointer is null.");
 }
 
-BulkSheetPenaltyTerm::BulkSheetPenaltyTerm(const EmbeddedSheet& sheet,
+BulkSheetPenaltyTerm::BulkSheetPenaltyTerm(const BoundarySheet& sheet,
                                            double penalty)
   : sheet_(sheet)
   , trace_map_(sheet)
@@ -24,7 +24,7 @@ BulkSheetPenaltyTerm::BulkSheetPenaltyTerm(const EmbeddedSheet& sheet,
 }
 
 
-BulkSheetPenaltyTerm::BulkSheetPenaltyTerm(const EmbeddedSheet& sheet,
+BulkSheetPenaltyTerm::BulkSheetPenaltyTerm(const BoundarySheet& sheet,
                                            int bulk_field_idx,
                                            int sheet_field_idx,
                                            mfem::Coefficient& penalty)
@@ -37,7 +37,7 @@ BulkSheetPenaltyTerm::BulkSheetPenaltyTerm(const EmbeddedSheet& sheet,
   MFEM_VERIFY(penalty_ != nullptr, "Penalty coefficient pointer is null.");
 }
 
-BulkSheetPenaltyTerm::BulkSheetPenaltyTerm(const EmbeddedSheet& sheet,
+BulkSheetPenaltyTerm::BulkSheetPenaltyTerm(const BoundarySheet& sheet,
                                            int bulk_field_idx,
                                            int sheet_field_idx,
                                            double penalty)
@@ -121,9 +121,9 @@ void BulkSheetPenaltyTerm::Assemble(const mfem::FiniteElementSpace& parent_fes,
               "BulkSheetPenaltyTerm requires a boundary-created SubMesh.");
 
   MFEM_VERIFY(parent_fes.GetMesh() == &sheet_.ParentMesh(),
-              "parent_fes must live on the EmbeddedSheet parent mesh.");
+              "parent_fes must live on the BoundarySheet parent mesh.");
   MFEM_VERIFY(sheet_fes.GetMesh() == &sheet_.Mesh(),
-              "sheet_fes must live on the EmbeddedSheet mesh.");
+              "sheet_fes must live on the BoundarySheet mesh.");
 
   MFEM_VERIFY(parent_fes.GetVDim() == sheet_fes.GetVDim(),
               "parent_fes and sheet_fes must have matching vector dimension.");

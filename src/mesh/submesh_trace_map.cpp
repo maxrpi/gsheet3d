@@ -3,13 +3,13 @@
 namespace gsheet3d
 {
 
-SubMeshTraceMap::SubMeshTraceMap(const EmbeddedSheet& sheet)
+SubMeshTraceMap::SubMeshTraceMap(const BoundarySheet& sheet)
   : sheet_(sheet)
 {
   MFEM_VERIFY(sheet_.Mesh().GetFrom() == mfem::SubMesh::From::Boundary,
               "SubMeshTraceMap currently requires a boundary-created SubMesh.");
   MFEM_VERIFY(sheet_.Mesh().GetParent() == &sheet_.ParentMesh(),
-              "EmbeddedSheet parent mesh and SubMesh parent pointer are inconsistent.");
+              "BoundarySheet parent mesh and SubMesh parent pointer are inconsistent.");
 }
 
 int SubMeshTraceMap::NumSheetElements() const

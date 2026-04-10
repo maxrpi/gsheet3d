@@ -2,7 +2,7 @@
 
 #include "mfem.hpp"
 
-#include "gsheet3d/mesh/embedded_sheet.hpp"
+#include "gsheet3d/mesh/boundary_sheet.hpp"
 #include "gsheet3d/mesh/submesh_trace_map.hpp"
 #include "gsheet3d/mesh/boundary_discovery.hpp"
 
@@ -20,7 +20,7 @@ TEST_CASE("Boundary SubMesh builds sheet-vdof to parent-vdof map",
                                   1.0, 1.0, 1.0);
 
   auto cart_bdr = gsheet3d::find_cartesian_boundary_planes(bulk_mesh);
-  auto sheet = gsheet3d::MakeBoundaryEmbeddedSheet(bulk_mesh, cart_bdr.zmax.attrs);
+  auto sheet = gsheet3d::MakeBoundarySheet(bulk_mesh, cart_bdr.zmax.attrs);
 
   REQUIRE(sheet);
 

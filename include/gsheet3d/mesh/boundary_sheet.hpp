@@ -6,10 +6,10 @@
 namespace gsheet3d
 {
 
-class EmbeddedSheet
+class BoundarySheet
 {
 public:
-  EmbeddedSheet(mfem::Mesh& parent_mesh,
+  BoundarySheet(mfem::Mesh& parent_mesh,
                 std::unique_ptr<mfem::SubMesh> sheet_mesh,
                 const mfem::Array<int>& parent_boundary_attributes);
 
@@ -27,8 +27,8 @@ private:
   mfem::Array<int> parent_boundary_attributes_;
 };
 
-std::unique_ptr<EmbeddedSheet>
-MakeBoundaryEmbeddedSheet(mfem::Mesh& parent_mesh,
+std::unique_ptr<BoundarySheet>
+MakeBoundarySheet(mfem::Mesh& parent_mesh,
                           const mfem::Array<int>& boundary_attributes);
 
 } // namespace gsheet3d

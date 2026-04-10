@@ -11,7 +11,7 @@
 #include "gsheet3d/app/model/field_registry.hpp"
 #include "gsheet3d/app/model/material_library.hpp"
 #include "gsheet3d/app/model/term_registry.hpp"
-#include "gsheet3d/mesh/embedded_sheet.hpp"
+#include "gsheet3d/mesh/boundary_sheet.hpp"
 
 namespace gsheet3d::app
 {
@@ -39,14 +39,14 @@ public:
   std::unique_ptr<mfem::Mesh> bulk_mesh;
   BoundaryPlaneAttrs bulk_boundary_attrs;
 
-  std::vector<std::unique_ptr<EmbeddedSheet>> owned_sheets;
-  std::unordered_map<std::string, EmbeddedSheet*> sheets_by_id;
+  std::vector<std::unique_ptr<BoundarySheet>> owned_sheets;
+  std::unordered_map<std::string, BoundarySheet*> sheets_by_id;
 
   mfem::Mesh& RequireBulkMesh();
   const mfem::Mesh& RequireBulkMesh() const;
 
-  EmbeddedSheet& RequireSheet(const std::string& id);
-  const EmbeddedSheet& RequireSheet(const std::string& id) const;
+  BoundarySheet& RequireSheet(const std::string& id);
+  const BoundarySheet& RequireSheet(const std::string& id) const;
 };
 
 } // namespace gsheet3d::app

@@ -28,7 +28,7 @@ const mfem::Mesh& SimulationContext::RequireBulkMesh() const
   return *bulk_mesh;
 }
 
-EmbeddedSheet& SimulationContext::RequireSheet(const std::string& id)
+BoundarySheet& SimulationContext::RequireSheet(const std::string& id)
 {
   auto it = sheets_by_id.find(id);
   if (it == sheets_by_id.end() || it->second == nullptr)
@@ -38,7 +38,7 @@ EmbeddedSheet& SimulationContext::RequireSheet(const std::string& id)
   return *(it->second);
 }
 
-const EmbeddedSheet& SimulationContext::RequireSheet(const std::string& id) const
+const BoundarySheet& SimulationContext::RequireSheet(const std::string& id) const
 {
   auto it = sheets_by_id.find(id);
   if (it == sheets_by_id.end() || it->second == nullptr)

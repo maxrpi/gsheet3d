@@ -7,7 +7,7 @@
 #include "gsheet3d/terms/bulk_elasticity_term.hpp"
 #include "gsheet3d/bc/bc.hpp"
 #include "gsheet3d/mesh/boundary_discovery.hpp"
-#include "gsheet3d/mesh/embedded_sheet.hpp"
+#include "gsheet3d/mesh/boundary_sheet.hpp"
 #include "gsheet3d/mesh/trace_transfer.hpp"
 #include "gsheet3d/utilities/data_utils.hpp"
 
@@ -67,7 +67,7 @@ TEST_CASE("Explicit sheet-vdof map reproduces MFEM parent-to-submesh transfer",
   INFO("bulk_err = " << bulk_err);
   REQUIRE(bulk_err < 1e-8);
 
-  auto sheet = gsheet3d::MakeBoundaryEmbeddedSheet(bulk_mesh, planes.zmax.attrs);
+  auto sheet = gsheet3d::MakeBoundarySheet(bulk_mesh, planes.zmax.attrs);
   REQUIRE(sheet);
   REQUIRE(sheet->Mesh().Dimension() == 2);
 

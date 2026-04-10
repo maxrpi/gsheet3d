@@ -154,7 +154,7 @@ void TermBuilder::BuildCouplingTerms(SimulationContext& ctx, const Options& opts
   }
 
   const auto& coupling = ctx.config.couplings.mechanical.front();
-  EmbeddedSheet& sheet = ctx.RequireSheet(coupling.sheet);
+  BoundarySheet& sheet = ctx.RequireSheet(coupling.sheet);
 
   auto it = coupling.parameters.find("penalty");
   if (it == coupling.parameters.end())

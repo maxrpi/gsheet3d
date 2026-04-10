@@ -8,7 +8,7 @@
 #include "gsheet3d/terms/bulk_sheet_penalty_term.hpp"
 #include "gsheet3d/bc/bc.hpp"
 #include "gsheet3d/mesh/boundary_discovery.hpp"
-#include "gsheet3d/mesh/embedded_sheet.hpp"
+#include "gsheet3d/mesh/boundary_sheet.hpp"
 #include "gsheet3d/mesh/trace_transfer.hpp"
 #include "gsheet3d/utilities/data_utils.hpp"
 
@@ -76,7 +76,7 @@ TEST_CASE("BulkSheetPenaltyTerm enforces traced bulk displacement on sheet in so
   // --------------------------------------------------
   // sheet extraction + exact traced reference field
   // --------------------------------------------------
-  auto sheet = gsheet3d::MakeBoundaryEmbeddedSheet(bulk_mesh, planes.zmax.attrs);
+  auto sheet = gsheet3d::MakeBoundarySheet(bulk_mesh, planes.zmax.attrs);
   REQUIRE(sheet);
   REQUIRE(sheet->Mesh().Dimension() == 2);
 

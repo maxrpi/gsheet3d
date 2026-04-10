@@ -4,7 +4,7 @@
 #include <stdexcept>
 
 #include "gsheet3d/mesh/boundary_discovery.hpp"
-#include "gsheet3d/mesh/embedded_sheet.hpp"
+#include "gsheet3d/mesh/boundary_sheet.hpp"
 
 namespace gsheet3d::app
 {
@@ -94,13 +94,13 @@ void StructureBuilder::BuildSheets(SimulationContext& ctx)
     const mfem::Array<int> attrs =
         GetFaceAttrs(ctx.bulk_boundary_attrs, *sheet_cfg.placement.face);
 
-    auto sheet = gsheet3d::MakeBoundaryEmbeddedSheet(ctx.RequireBulkMesh(), attrs);
+    auto sheet = gsheet3d::MakeBoundarySheet(ctx.RequireBulkMesh(), attrs);
     if (!sheet)
     {
       throw std::runtime_error("Failed to create boundary sheet '" + sheet_cfg.id + "'.");
     }
 
-    EmbeddedSheet* raw = sheet.get();
+    BoundarySheet* raw = sheet.get();
     ctx.owned_sheets.push_back(std::move(sheet));
     ctx.sheets_by_id.emplace(sheet_cfg.id, raw);
   }

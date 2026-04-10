@@ -9,7 +9,7 @@
 #include "gsheet3d/terms/surface_diffusion_term.hpp"
 #include "gsheet3d/terms/membrane_elasticity_term.hpp"
 #include "gsheet3d/terms/membrane_thermal_strain_term.hpp"
-#include "gsheet3d/mesh/embedded_sheet.hpp"
+#include "gsheet3d/mesh/boundary_sheet.hpp"
 #include "gsheet3d/mesh/boundary_discovery.hpp"
 #include "gsheet3d/bc/bc.hpp"
 #include "gsheet3d/utilities/io_utils.hpp"
@@ -50,7 +50,7 @@ TEST_CASE("Steady linear vector problem solves membrane elasticity in planar con
                                   lx, ly, lz);
 
   auto cart_bdr = gsheet3d::find_cartesian_boundary_planes(bulk_mesh);
-  auto sheet = gsheet3d::MakeBoundaryEmbeddedSheet(bulk_mesh, cart_bdr.zmax.attrs);
+  auto sheet = gsheet3d::MakeBoundarySheet(bulk_mesh, cart_bdr.zmax.attrs);
 
   REQUIRE(sheet);
   REQUIRE(sheet->Mesh().Dimension() == 2);
@@ -117,7 +117,7 @@ TEST_CASE("Steady linear vector problem solves membrane thermal expansion in pla
                                   lx, ly, lz);
 
   auto cart_bdr = gsheet3d::find_cartesian_boundary_planes(bulk_mesh);
-  auto sheet = gsheet3d::MakeBoundaryEmbeddedSheet(bulk_mesh, cart_bdr.zmax.attrs);
+  auto sheet = gsheet3d::MakeBoundarySheet(bulk_mesh, cart_bdr.zmax.attrs);
 
   REQUIRE(sheet);
   REQUIRE(sheet->Mesh().Dimension() == 2);

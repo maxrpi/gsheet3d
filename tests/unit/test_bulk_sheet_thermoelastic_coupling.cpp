@@ -8,7 +8,7 @@
 #include "gsheet3d/bc/bc.hpp"
 #include "gsheet3d/fields/fields.hpp"
 #include "gsheet3d/mesh/boundary_discovery.hpp"
-#include "gsheet3d/mesh/embedded_sheet.hpp"
+#include "gsheet3d/mesh/boundary_sheet.hpp"
 #include "gsheet3d/mesh/trace_transfer.hpp"
 #include "gsheet3d/problems/steady_block_vector_problem.hpp"
 #include "gsheet3d/terms/bulk_elasticity_term.hpp"
@@ -44,7 +44,7 @@ TEST_CASE("Heated substrate drives coupled sheet displacement",
   const double gamma  = 1.0e8;
 
   auto planes = gsheet3d::find_cartesian_boundary_planes(*mesh, 1.0e-6);
-  auto sheet = gsheet3d::MakeBoundaryEmbeddedSheet(*mesh, planes.zmax.attrs);
+  auto sheet = gsheet3d::MakeBoundarySheet(*mesh, planes.zmax.attrs);
   REQUIRE(sheet);
 
   // --------------------------------------------------------------------------

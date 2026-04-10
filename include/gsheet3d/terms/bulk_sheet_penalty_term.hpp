@@ -2,7 +2,7 @@
 
 #include <memory>
 
-#include "gsheet3d/mesh/embedded_sheet.hpp"
+#include "gsheet3d/mesh/boundary_sheet.hpp"
 #include "gsheet3d/mesh/submesh_trace_map.hpp"
 #include "gsheet3d/terms/block_coupling_term.hpp"
 
@@ -24,19 +24,19 @@ class BulkSheetPenaltyTerm : public BlockCouplingTerm
 {
 public:
   // Standalone constructors for direct assembly / tests
-  BulkSheetPenaltyTerm(const EmbeddedSheet& sheet,
+  BulkSheetPenaltyTerm(const BoundarySheet& sheet,
                        mfem::Coefficient& penalty);
 
-  BulkSheetPenaltyTerm(const EmbeddedSheet& sheet,
+  BulkSheetPenaltyTerm(const BoundarySheet& sheet,
                        double penalty);
 
   // Indexed constructors for SteadyBlockVectorProblem use
-  BulkSheetPenaltyTerm(const EmbeddedSheet& sheet,
+  BulkSheetPenaltyTerm(const BoundarySheet& sheet,
                        int bulk_field_idx,
                        int sheet_field_idx,
                        mfem::Coefficient& penalty);
 
-  BulkSheetPenaltyTerm(const EmbeddedSheet& sheet,
+  BulkSheetPenaltyTerm(const BoundarySheet& sheet,
                        int bulk_field_idx,
                        int sheet_field_idx,
                        double penalty);
@@ -61,7 +61,7 @@ private:
                                mfem::Ordering::Type ordering,
                                mfem::DenseMatrix& elmat) const;
 
-  const EmbeddedSheet& sheet_;
+  const BoundarySheet& sheet_;
   SubMeshTraceMap trace_map_;
 
   int bulk_field_idx_  = -1;
