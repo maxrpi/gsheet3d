@@ -11,7 +11,11 @@
 #include "gsheet3d/app/model/field_registry.hpp"
 #include "gsheet3d/app/model/material_library.hpp"
 #include "gsheet3d/app/model/term_registry.hpp"
+
 #include "gsheet3d/mesh/boundary_sheet.hpp"
+#include "gsheet3d/mesh/embedded_sheet.hpp"
+#include "gsheet3d/mesh/mesh_face_attributes.hpp"
+#include "gsheet3d/mesh/tagged_mesh.hpp"
 
 namespace gsheet3d::app
 {
@@ -36,15 +40,35 @@ public:
   FieldRegistry fields;
   TermRegistry terms;
 
+  // Preferred mesh owner for app-built meshes.
+  std::unique_ptr<TaggedMesh> tagged_bulk_mesh;
+
+  // Legacy/generated-mesh fallback. Keep for now so older builders/tests do not
+  // have to change all at once.
   std::unique_ptr<mfem::Mesh> bulk_mesh;
+  std::unique_ptr<MeshFaceAttributes> bulk_face_attributes;
+
   BoundaryPlaneAttrs bulk_boundary_attrs;
 
-  std::vector<std::unique_ptr<BoundarySheet>> owned_sheets;
-  std::unordered_map<std::string, BoundarySheet*> sheets_by_id;
+  std::vector<std::unique_ptr<BoundarySheet>> owned_boundary_sheets;
+  std::unordered_map<std::string, BoundarySheet*> boundary_sheets_by_id;
+
+  std::vector<std::unique_ptr<EmbeddedSheet>> owned_embedded_sheets;
+  std::unordered_map<std::string, EmbeddedSheet*> embedded_sheets_by_id;
 
   mfem::Mesh& RequireBulkMesh();
   const mfem::Mesh& RequireBulkMesh() const;
 
+  MeshFaceAttributes& RequireBulkFaceAttributes();
+  const MeshFaceAttributes& RequireBulkFaceAttributes() const;
+
+  BoundarySheet& RequireBoundarySheet(const std::string& id);
+  const BoundarySheet& RequireBoundarySheet(const std::string& id) const;
+
+  EmbeddedSheet& RequireEmbeddedSheet(const std::string& id);
+  const EmbeddedSheet& RequireEmbeddedSheet(const std::string& id) const;
+
+  // Backward-compatible alias for older boundary-sheet-only code.
   BoundarySheet& RequireSheet(const std::string& id);
   const BoundarySheet& RequireSheet(const std::string& id) const;
 };

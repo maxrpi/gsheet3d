@@ -12,7 +12,13 @@ public:
 
 private:
   static void BuildBulkMesh(SimulationContext& ctx);
+  static void BuildGeneratedCartesianBulkMesh(SimulationContext& ctx);
+  static void BuildPumiBulkMesh(SimulationContext& ctx);
+
   static void BuildSheets(SimulationContext& ctx);
+  static void BuildBoundarySheet(SimulationContext& ctx, const SheetConfig& sheet_cfg);
+  static void BuildEmbeddedSheetFromFaceAttributes(SimulationContext& ctx,
+                                                   const SheetConfig& sheet_cfg);
 
   static double TotalThickness(const StructureConfig& structure);
   static void CheckConsistentInPlaneSize(const StructureConfig& structure);

@@ -14,6 +14,18 @@ enum class StructureType
   ToastAndJam
 };
 
+enum class MeshSourceType
+{
+  GeneratedCartesian,
+  Pumi
+};
+
+enum class SheetSourceType
+{
+  BoundaryFace,
+  FaceAttributes
+};
+
 enum class FormulationRegime
 {
   Steady,
@@ -106,6 +118,27 @@ struct BulkLayerConfig
   std::string material;
 };
 
+struct MeshSourceConfig
+{
+  MeshSourceType type = MeshSourceType::GeneratedCartesian;
+
+  // Used when type == Pumi.
+  std::string model_file;
+  std::string mesh_file;
+};
+
+struct SheetSourceConfig
+{
+  SheetSourceType type = SheetSourceType::BoundaryFace;
+
+  // BoundarySheet path, e.g. source: { type: boundary_face, face: zmax }
+  std::optional<std::string> face;
+
+  // EmbeddedSheet path, e.g. source: { type: face_attributes, attributes: [7] }
+  std::vector<int> attributes;
+};
+
+// Legacy config. Keep during transition so older tests/YAML still parse.
 struct SheetPlacementConfig
 {
   std::optional<std::string> face;
@@ -115,8 +148,13 @@ struct SheetPlacementConfig
 struct SheetConfig
 {
   std::string id;
-  SheetPlacementConfig placement;
   std::string material;
+
+  // Preferred new representation.
+  SheetSourceConfig source;
+
+  // Legacy representation.
+  SheetPlacementConfig placement;
 };
 
 struct StructureConfig
@@ -148,6 +186,8 @@ struct SheetMeshOverrideConfig
 
 struct MeshConfig
 {
+  MeshSourceConfig source;
+
   BulkMeshConfig bulk;
   SheetMeshDefaultConfig sheet_default;
   std::vector<SheetMeshOverrideConfig> sheet_overrides;
