@@ -26,6 +26,12 @@ enum class SheetSourceType
   FaceAttributes
 };
 
+enum class TemperatureInitializerType
+{
+  None,
+  Uniform
+};
+
 enum class FormulationRegime
 {
   Steady,
@@ -110,6 +116,17 @@ struct FormulationConfig
   std::vector<ThermalBodySourceConfig> thermal_body_sources;
 };
 
+struct TemperatureConfig
+{
+  TemperatureInitializerType initializer = TemperatureInitializerType::None;
+
+  // Stress-free/reference temperature used by thermal strain terms.
+  double reference_temperature = 0.0;
+
+  // Temperature field value for the currently supported uniform initializer.
+  double T = 0.0;
+};
+
 struct BulkLayerConfig
 {
   std::string id;
@@ -138,23 +155,11 @@ struct SheetSourceConfig
   std::vector<int> attributes;
 };
 
-// Legacy config. Keep during transition so older tests/YAML still parse.
-struct SheetPlacementConfig
-{
-  std::optional<std::string> face;
-  std::optional<std::vector<std::string>> between;
-};
-
 struct SheetConfig
 {
   std::string id;
   std::string material;
-
-  // Preferred new representation.
   SheetSourceConfig source;
-
-  // Legacy representation.
-  SheetPlacementConfig placement;
 };
 
 struct StructureConfig
@@ -293,6 +298,7 @@ struct ProblemConfig
 {
   std::string name;
   FormulationConfig formulation;
+  TemperatureConfig temperature;
   StructureConfig structure;
   MeshConfig mesh;
   std::map<std::string, MaterialConfig> materials;

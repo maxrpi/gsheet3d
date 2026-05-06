@@ -12,6 +12,10 @@ TEST_CASE("App runtime build creates bulk mesh, boundary sheet, materials, and f
 
   cfg.formulation.regime = FormulationRegime::Steady;
 
+  cfg.temperature.initializer = TemperatureInitializerType::Uniform;
+  cfg.temperature.reference_temperature = 0.0;
+  cfg.temperature.T = 1.0;
+
   cfg.structure.type = StructureType::ToastAndJam;
   cfg.structure.bulk_layers = {
       BulkLayerConfig{
@@ -23,7 +27,8 @@ TEST_CASE("App runtime build creates bulk mesh, boundary sheet, materials, and f
   SheetConfig film;
   film.id = "film";
   film.material = "film_mat";
-  film.placement.face = "zmax";
+  film.source.type = SheetSourceType::BoundaryFace;
+  film.source.face = "zmax";
   cfg.structure.sheets.push_back(film);
 
   cfg.mesh.bulk.nx = 4;
@@ -38,7 +43,7 @@ TEST_CASE("App runtime build creates bulk mesh, boundary sheet, materials, and f
       .parameters = {{"E", 1000.0}, {"nu", 0.25}}};
   substrate_mat.bulk_thermoelastic = ConstitutiveModelConfig{
       .constitutive_model = "thermal_strain",
-      .parameters = {{"alpha", 1.0e-3}, {"T_ref", 0.0}}};
+      .parameters = {{"alpha", 1.0e-3}}};
 
   MaterialConfig film_mat;
   film_mat.sheet_mechanical = ConstitutiveModelConfig{
@@ -46,7 +51,7 @@ TEST_CASE("App runtime build creates bulk mesh, boundary sheet, materials, and f
       .parameters = {{"E", 1000.0}, {"nu", 0.25}, {"thickness", 1.0}}};
   film_mat.sheet_thermoelastic = ConstitutiveModelConfig{
       .constitutive_model = "membrane_thermal_strain",
-      .parameters = {{"alpha", 1.0e-3}, {"T_ref", 0.0}}};
+      .parameters = {{"alpha", 1.0e-3}}};
 
   cfg.materials["substrate_mat"] = substrate_mat;
   cfg.materials["film_mat"] = film_mat;
@@ -55,7 +60,7 @@ TEST_CASE("App runtime build creates bulk mesh, boundary sheet, materials, and f
       MechanicalCouplingEntry{
           .sheet = "film",
           .model = CouplingModel::PenaltyDisplacementContinuity,
-          .parameters = {{"penalty", 1.0e8}}});
+          .parameters = {{"stiffness", 1.0e8}}});
 
   cfg.boundary_conditions.mechanical.push_back(
       MechanicalBoundaryConditionConfig{

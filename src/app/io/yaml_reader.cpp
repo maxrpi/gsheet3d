@@ -212,6 +212,22 @@ SheetSourceType ParseSheetSourceType(const std::string& s)
   throw std::runtime_error("Unsupported sheet.source.type: " + s);
 }
 
+TemperatureInitializerType ParseTemperatureInitializerType(
+    const std::string& s)
+{
+  if (s == "none")
+  {
+    return TemperatureInitializerType::None;
+  }
+
+  if (s == "uniform")
+  {
+    return TemperatureInitializerType::Uniform;
+  }
+
+  throw std::runtime_error("Unsupported temperature.initializer: " + s);
+}
+
 BoundaryConditionType ParseBCType(const std::string& s)
 {
   if (s == "essential")
@@ -415,6 +431,28 @@ void ReadFormulationConfig(const YAML::Node& problem, ProblemConfig& cfg)
   }
 }
 
+void ReadTemperatureConfig(const YAML::Node& problem, ProblemConfig& cfg)
+{
+  if (!problem["temperature"])
+  {
+    return;
+  }
+
+  const YAML::Node temperature = problem["temperature"];
+
+  cfg.temperature.initializer =
+      ParseTemperatureInitializerType(
+          RequireScalar<std::string>(temperature, "initializer"));
+
+  cfg.temperature.reference_temperature =
+      RequireScalar<double>(temperature, "reference_temperature");
+
+  if (cfg.temperature.initializer == TemperatureInitializerType::Uniform)
+  {
+    cfg.temperature.T = RequireScalar<double>(temperature, "T");
+  }
+}
+
 SheetSourceConfig ReadSheetSourceConfig(const YAML::Node& source)
 {
   SheetSourceConfig cfg;
@@ -432,23 +470,6 @@ SheetSourceConfig ReadSheetSourceConfig(const YAML::Node& source)
   }
 
   return cfg;
-}
-
-void ReadLegacySheetPlacement(const YAML::Node& placement, SheetConfig& sheet)
-{
-  sheet.placement.face = OptionalScalar<std::string>(placement, "face");
-
-  if (placement["between"])
-  {
-    sheet.placement.between = ReadStringVector(placement["between"]);
-  }
-
-  // Populate new representation from legacy placement where possible.
-  if (sheet.placement.face)
-  {
-    sheet.source.type = SheetSourceType::BoundaryFace;
-    sheet.source.face = sheet.placement.face;
-  }
 }
 
 void ReadStructureConfig(const YAML::Node& problem, ProblemConfig& cfg)
@@ -482,26 +503,7 @@ void ReadStructureConfig(const YAML::Node& problem, ProblemConfig& cfg)
 
       sheet.id = RequireScalar<std::string>(sheet_node, "id");
       sheet.material = RequireScalar<std::string>(sheet_node, "material");
-
-      if (sheet_node["source"])
-      {
-        sheet.source = ReadSheetSourceConfig(sheet_node["source"]);
-
-        // Fill legacy placement for code not yet migrated.
-        if (sheet.source.type == SheetSourceType::BoundaryFace)
-        {
-          sheet.placement.face = sheet.source.face;
-        }
-      }
-      else if (sheet_node["placement"])
-      {
-        ReadLegacySheetPlacement(sheet_node["placement"], sheet);
-      }
-      else
-      {
-        throw std::runtime_error(
-            "Sheet '" + sheet.id + "' requires either 'source' or legacy 'placement'.");
-      }
+      sheet.source = ReadSheetSourceConfig(RequireNode(sheet_node, "source"));
 
       cfg.structure.sheets.push_back(sheet);
     }
@@ -619,8 +621,6 @@ void ReadMeshConfig(const YAML::Node& problem, ProblemConfig& cfg)
       throw std::runtime_error("PUMI mesh source requires mesh_file.");
     }
 
-    // Sheet mesh cells are irrelevant for PUMI/extracted sheets, but parsing
-    // them does no harm if present.
     ReadSheetMeshConfig(mesh, cfg);
   }
 }
@@ -762,6 +762,7 @@ ProblemConfig ReadProblemConfig(const YAML::Node& root)
   cfg.name = RequireScalar<std::string>(problem, "name");
 
   ReadFormulationConfig(problem, cfg);
+  ReadTemperatureConfig(problem, cfg);
   ReadStructureConfig(problem, cfg);
   ReadMeshConfig(problem, cfg);
   ReadMaterialsConfig(problem, cfg);

@@ -15,6 +15,11 @@ bool IsPositive(double x)
   return x > 0.0;
 }
 
+bool IsNonNegative(double x)
+{
+  return x >= 0.0;
+}
+
 bool IsPositiveInt(int x)
 {
   return x > 0;
@@ -75,18 +80,22 @@ void ConfigValidator::ValidateStructure(const ProblemConfig& config,
     {
       errors.push_back("Each bulk layer must have a non-empty id.");
     }
+
     if (!IsPositive(layer.thickness))
     {
       errors.push_back("Bulk layer '" + layer.id + "' must have positive thickness.");
     }
+
     if (!IsPositive(layer.in_plane_size.x) || !IsPositive(layer.in_plane_size.y))
     {
       errors.push_back("Bulk layer '" + layer.id + "' must have positive in-plane size.");
     }
+
     if (layer.material.empty())
     {
       errors.push_back("Bulk layer '" + layer.id + "' must reference a material.");
     }
+
     if (!bulk_ids.insert(layer.id).second)
     {
       errors.push_back("Duplicate bulk layer id '" + layer.id + "'.");
@@ -100,55 +109,51 @@ void ConfigValidator::ValidateStructure(const ProblemConfig& config,
     {
       errors.push_back("Each sheet must have a non-empty id.");
     }
+
     if (sheet.material.empty())
     {
       errors.push_back("Sheet '" + sheet.id + "' must reference a material.");
     }
+
     if (!sheet_ids.insert(sheet.id).second)
     {
       errors.push_back("Duplicate sheet id '" + sheet.id + "'.");
     }
 
-    const bool has_face = sheet.placement.face.has_value();
-    const bool has_between = sheet.placement.between.has_value();
-
-    if (has_face == has_between)
+    if (sheet.source.type == SheetSourceType::BoundaryFace)
     {
-      errors.push_back(
-          "Sheet '" + sheet.id +
-          "' must specify exactly one placement mode: either face or between.");
-    }
-
-    if (config.structure.type == StructureType::ToastAndJam)
-    {
-      if (!has_face)
+      if (!sheet.source.face || sheet.source.face->empty())
       {
-        errors.push_back(
-            "Toast-and-jam structure requires each sheet to use placement.face.");
+        errors.push_back("Boundary sheet '" + sheet.id +
+                         "' must specify source.face.");
+      }
+
+      if (!sheet.source.attributes.empty())
+      {
+        errors.push_back("Boundary sheet '" + sheet.id +
+                         "' must not specify source.attributes.");
       }
     }
-
-    if (config.structure.type == StructureType::Sandwich)
+    else if (sheet.source.type == SheetSourceType::FaceAttributes)
     {
-      if (!has_between)
+      if (sheet.source.attributes.empty())
       {
-        errors.push_back(
-            "Sandwich structure requires each sheet to use placement.between.");
+        errors.push_back("Embedded sheet '" + sheet.id +
+                         "' must specify at least one source.attributes entry.");
       }
-      else if (sheet.placement.between->size() != 2)
+
+      if (sheet.source.face)
       {
-        errors.push_back(
-            "Sheet '" + sheet.id + "' placement.between must contain exactly two bulk layer ids.");
+        errors.push_back("Embedded sheet '" + sheet.id +
+                         "' must not specify source.face.");
       }
-      else
+
+      for (const int attr : sheet.source.attributes)
       {
-        for (const auto& bulk_id : *sheet.placement.between)
+        if (attr <= 0)
         {
-          if (!Contains(bulk_ids, bulk_id))
-          {
-            errors.push_back(
-                "Sheet '" + sheet.id + "' references unknown bulk layer '" + bulk_id + "' in placement.between.");
-          }
+          errors.push_back("Embedded sheet '" + sheet.id +
+                           "' has nonpositive source attribute.");
         }
       }
     }
@@ -158,6 +163,21 @@ void ConfigValidator::ValidateStructure(const ProblemConfig& config,
 void ConfigValidator::ValidateMesh(const ProblemConfig& config,
                                    std::vector<std::string>& errors)
 {
+  if (config.mesh.source.type == MeshSourceType::Pumi)
+  {
+    if (config.mesh.source.model_file.empty())
+    {
+      errors.push_back("PUMI mesh source requires mesh.model_file.");
+    }
+
+    if (config.mesh.source.mesh_file.empty())
+    {
+      errors.push_back("PUMI mesh source requires mesh.mesh_file.");
+    }
+
+    return;
+  }
+
   if (!IsPositiveInt(config.mesh.bulk.nx) || !IsPositiveInt(config.mesh.bulk.ny))
   {
     errors.push_back("mesh.bulk.cells nx and ny must be positive.");
@@ -193,12 +213,15 @@ void ConfigValidator::ValidateMesh(const ProblemConfig& config,
   {
     if (!Contains(valid_sheet_ids, ov.sheet_id))
     {
-      errors.push_back("mesh.sheets.overrides references unknown sheet '" + ov.sheet_id + "'.");
+      errors.push_back("mesh.sheets.overrides references unknown sheet '" +
+                       ov.sheet_id + "'.");
     }
+
     if (!IsPositiveInt(ov.nx) || !IsPositiveInt(ov.ny))
     {
       errors.push_back(
-          "mesh.sheets.overrides for sheet '" + ov.sheet_id + "' must have positive nx and ny.");
+          "mesh.sheets.overrides for sheet '" + ov.sheet_id +
+          "' must have positive nx and ny.");
     }
   }
 }
@@ -212,6 +235,7 @@ void ConfigValidator::ValidateMaterials(const ProblemConfig& config,
   {
     required_materials.insert(layer.material);
   }
+
   for (const auto& sheet : config.structure.sheets)
   {
     required_materials.insert(sheet.material);
@@ -242,12 +266,20 @@ void ConfigValidator::ValidateCouplings(const ProblemConfig& config,
       errors.push_back(
           "Thermal coupling references unknown sheet '" + entry.sheet + "'.");
     }
+
     if (entry.model == CouplingModel::ThermalExchange)
     {
       if (entry.parameters.find("h") == entry.parameters.end())
       {
         errors.push_back(
-            "Thermal coupling for sheet '" + entry.sheet + "' requires parameter 'h'.");
+            "Thermal coupling for sheet '" + entry.sheet +
+            "' requires parameter 'h'.");
+      }
+      else if (!IsNonNegative(entry.parameters.at("h")))
+      {
+        errors.push_back(
+            "Thermal coupling for sheet '" + entry.sheet +
+            "' requires nonnegative parameter 'h'.");
       }
     }
   }
@@ -259,12 +291,21 @@ void ConfigValidator::ValidateCouplings(const ProblemConfig& config,
       errors.push_back(
           "Mechanical coupling references unknown sheet '" + entry.sheet + "'.");
     }
+
     if (entry.model == CouplingModel::PenaltyDisplacementContinuity)
     {
-      if (entry.parameters.find("penalty") == entry.parameters.end())
+      auto it = entry.parameters.find("stiffness");
+      if (it == entry.parameters.end())
       {
         errors.push_back(
-            "Mechanical coupling for sheet '" + entry.sheet + "' requires parameter 'penalty'.");
+            "Mechanical coupling for sheet '" + entry.sheet +
+            "' requires parameter 'stiffness'.");
+      }
+      else if (!IsPositive(it->second))
+      {
+        errors.push_back(
+            "Mechanical coupling for sheet '" + entry.sheet +
+            "' requires positive parameter 'stiffness'.");
       }
     }
   }
@@ -283,8 +324,7 @@ void ConfigValidator::ValidateBoundaryConditions(const ProblemConfig& config,
 
     if (bc.type == BoundaryConditionType::Essential && !bc.value.has_value())
     {
-      errors.push_back(
-          "Thermal essential BC must specify a scalar value.");
+      errors.push_back("Thermal essential BC must specify a scalar value.");
     }
 
     if (bc.type == BoundaryConditionType::Convective)
@@ -313,11 +353,13 @@ void ConfigValidator::ValidateBoundaryConditions(const ProblemConfig& config,
         errors.push_back(
             "Mechanical essential BC must specify at least one component.");
       }
+
       if (bc.value.empty())
       {
         errors.push_back(
             "Mechanical essential BC must specify a value vector.");
       }
+
       if (bc.components.size() != bc.value.size())
       {
         errors.push_back(

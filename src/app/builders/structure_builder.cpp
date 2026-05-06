@@ -6,8 +6,8 @@
 
 #include "gsheet3d/mesh/boundary_discovery.hpp"
 #include "gsheet3d/mesh/boundary_sheet.hpp"
-#include "gsheet3d/mesh/embedded_sheet.hpp"
 #include "gsheet3d/mesh/from_pumi_files.hpp"
+#include "gsheet3d/mesh/interior_face_boundary.hpp"
 #include "gsheet3d/mesh/tagged_mesh.hpp"
 
 namespace gsheet3d::app
@@ -107,7 +107,8 @@ void StructureBuilder::BuildGeneratedCartesianBulkMesh(SimulationContext& ctx)
 
   if (nz_total <= 0)
   {
-    throw std::runtime_error("Generated Cartesian bulk mesh requires positive total nz.");
+    throw std::runtime_error(
+        "Generated Cartesian bulk mesh requires positive total nz.");
   }
 
   auto mesh = std::make_unique<mfem::Mesh>(
@@ -142,15 +143,15 @@ void StructureBuilder::BuildSheets(SimulationContext& ctx)
 
   for (const auto& sheet_cfg : ctx.config.structure.sheets)
   {
-    if (sheet_cfg.source.type == SheetSourceType::FaceAttributes)
-    {
-      BuildEmbeddedSheetFromFaceAttributes(ctx, sheet_cfg);
-      continue;
-    }
-
     if (sheet_cfg.source.type == SheetSourceType::BoundaryFace)
     {
       BuildBoundarySheet(ctx, sheet_cfg);
+      continue;
+    }
+
+    if (sheet_cfg.source.type == SheetSourceType::FaceAttributes)
+    {
+      BuildPromotedInteriorBoundarySheet(ctx, sheet_cfg);
       continue;
     }
 
@@ -184,34 +185,42 @@ void StructureBuilder::BuildBoundarySheet(SimulationContext& ctx,
   ctx.boundary_sheets_by_id.emplace(sheet_cfg.id, raw);
 }
 
-void StructureBuilder::BuildEmbeddedSheetFromFaceAttributes(
+void StructureBuilder::BuildPromotedInteriorBoundarySheet(
     SimulationContext& ctx,
     const SheetConfig& sheet_cfg)
 {
   if (sheet_cfg.source.attributes.empty())
   {
     throw std::runtime_error(
-        "Embedded sheet '" + sheet_cfg.id +
+        "Interior boundary sheet '" + sheet_cfg.id +
         "' requires at least one source.attributes entry.");
   }
 
   const mfem::Array<int> attrs = ToMfemArray(sheet_cfg.source.attributes);
 
-  auto sheet =
-      gsheet3d::MakeEmbeddedSheetFromFaceAttributes(
+  const int promoted =
+      gsheet3d::PromoteInteriorFacesToBoundaryElements(
           ctx.RequireBulkMesh(),
           ctx.RequireBulkFaceAttributes(),
           attrs);
 
-  if (!sheet)
+  if (promoted <= 0)
   {
-    throw std::runtime_error("Failed to create embedded sheet '" +
+    throw std::runtime_error("No faces were promoted for sheet '" +
                              sheet_cfg.id + "'.");
   }
 
-  EmbeddedSheet* raw = sheet.get();
-  ctx.owned_embedded_sheets.push_back(std::move(sheet));
-  ctx.embedded_sheets_by_id.emplace(sheet_cfg.id, raw);
+  auto sheet = gsheet3d::MakeBoundarySheet(ctx.RequireBulkMesh(), attrs);
+
+  if (!sheet)
+  {
+    throw std::runtime_error("Failed to create promoted interior sheet '" +
+                             sheet_cfg.id + "'.");
+  }
+
+  BoundarySheet* raw = sheet.get();
+  ctx.owned_boundary_sheets.push_back(std::move(sheet));
+  ctx.boundary_sheets_by_id.emplace(sheet_cfg.id, raw);
 }
 
 double StructureBuilder::TotalThickness(const StructureConfig& structure)

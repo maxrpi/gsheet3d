@@ -38,15 +38,10 @@ double ComputeArea(mfem::Mesh& mesh)
   return area;
 }
 
-bool IsPair(int a, int b, int x, int y)
-{
-  return (a == x && b == y) || (a == y && b == x);
-}
-
 } // namespace
 
 TEST_CASE("StructureBuilder loads PUMI sandwich mesh and extracts graphene sheet",
-          "[app][structure_builder][pumi][embedded_sheet][sandwich]")
+          "[app][structure_builder][pumi][boundary_sheet][sandwich]")
 {
   const auto cfg =
       gsheet3d::app::YAMLReader::ReadFile("data/sandwich.yaml");
@@ -60,28 +55,19 @@ TEST_CASE("StructureBuilder loads PUMI sandwich mesh and extracts graphene sheet
   REQUIRE(ctx.tagged_bulk_mesh->Mesh().SpaceDimension() == 3);
   REQUIRE(ctx.tagged_bulk_mesh->Mesh().GetNE() > 0);
 
-  auto& sheet = ctx.RequireEmbeddedSheet("graphene_sheet");
+  auto& sheet = ctx.RequireBoundarySheet("graphene_sheet");
 
   REQUIRE(&sheet.ParentMesh() == &ctx.tagged_bulk_mesh->Mesh());
   REQUIRE(sheet.Mesh().Dimension() == 2);
   REQUIRE(sheet.Mesh().SpaceDimension() == 3);
-  REQUIRE(sheet.NumSheetElements() > 0);
-
-  REQUIRE(sheet.Adjacency().size() ==
-          static_cast<std::size_t>(sheet.NumSheetElements()));
-
-  for (const auto& adj : sheet.Adjacency())
-  {
-    REQUIRE(adj.face_attr == 7);
-    REQUIRE(IsPair(adj.parent_attr_1, adj.parent_attr_2, 1, 2));
-  }
+  REQUIRE(sheet.Mesh().GetNE() > 0);
 
   const double area = ComputeArea(sheet.Mesh());
   REQUIRE(area == Catch::Approx(16.0).margin(1.0e-10));
 }
 
 TEST_CASE("StructureBuilder extracted graphene sheet lies on z equals 3",
-          "[app][structure_builder][pumi][embedded_sheet][sandwich]")
+          "[app][structure_builder][pumi][boundary_sheet][sandwich]")
 {
   const auto cfg =
       gsheet3d::app::YAMLReader::ReadFile("data/sandwich.yaml");
@@ -90,7 +76,7 @@ TEST_CASE("StructureBuilder extracted graphene sheet lies on z equals 3",
 
   gsheet3d::app::StructureBuilder::Build(ctx);
 
-  const auto& sheet = ctx.RequireEmbeddedSheet("graphene_sheet");
+  const auto& sheet = ctx.RequireBoundarySheet("graphene_sheet");
 
   for (int v = 0; v < sheet.Mesh().GetNV(); ++v)
   {

@@ -16,9 +16,10 @@ private:
   static void BuildPumiBulkMesh(SimulationContext& ctx);
 
   static void BuildSheets(SimulationContext& ctx);
-  static void BuildBoundarySheet(SimulationContext& ctx, const SheetConfig& sheet_cfg);
-  static void BuildEmbeddedSheetFromFaceAttributes(SimulationContext& ctx,
-                                                   const SheetConfig& sheet_cfg);
+  static void BuildBoundarySheet(SimulationContext& ctx,
+                                 const SheetConfig& sheet_cfg);
+  static void BuildPromotedInteriorBoundarySheet(SimulationContext& ctx,
+                                                 const SheetConfig& sheet_cfg);
 
   static double TotalThickness(const StructureConfig& structure);
   static void CheckConsistentInPlaneSize(const StructureConfig& structure);

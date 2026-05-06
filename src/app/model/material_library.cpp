@@ -40,6 +40,7 @@ const MaterialConfig& MaterialLibrary::GetMaterial(const std::string& name) cons
   {
     throw std::runtime_error("Material '" + name + "' not found.");
   }
+
   return it->second;
 }
 
@@ -51,145 +52,174 @@ mfem::Coefficient& MaterialLibrary::MakeScalarCoefficient(double value)
   return ref;
 }
 
-mfem::Coefficient& MaterialLibrary::MakeBulkLambdaCoefficient(const std::string& material_name)
+mfem::Coefficient& MaterialLibrary::MakeBulkLambdaCoefficient(
+    const std::string& material_name)
 {
-  const auto& mech = RequireBulkMechanical(material_name);
-  const double E = RequireParameter(mech, material_name, "E");
-  const double nu = RequireParameter(mech, material_name, "nu");
+  const double E = GetBulkYoungsModulus(material_name);
+  const double nu = GetBulkPoissonsRatio(material_name);
   return MakeScalarCoefficient(ComputeLambda(E, nu));
 }
 
-mfem::Coefficient& MaterialLibrary::MakeBulkMuCoefficient(const std::string& material_name)
+mfem::Coefficient& MaterialLibrary::MakeBulkMuCoefficient(
+    const std::string& material_name)
 {
-  const auto& mech = RequireBulkMechanical(material_name);
-  const double E = RequireParameter(mech, material_name, "E");
-  const double nu = RequireParameter(mech, material_name, "nu");
+  const double E = GetBulkYoungsModulus(material_name);
+  const double nu = GetBulkPoissonsRatio(material_name);
   return MakeScalarCoefficient(ComputeMu(E, nu));
 }
 
-mfem::Coefficient& MaterialLibrary::MakeBulkAlphaCoefficient(const std::string& material_name)
+mfem::Coefficient& MaterialLibrary::MakeBulkAlphaCoefficient(
+    const std::string& material_name)
 {
-  const auto& thermo = RequireBulkThermoelastic(material_name);
-  const double alpha = RequireParameter(thermo, material_name, "alpha");
-  return MakeScalarCoefficient(alpha);
+  return MakeScalarCoefficient(GetBulkAlpha(material_name));
 }
 
-mfem::Coefficient& MaterialLibrary::MakeSheetLambdaCoefficient(const std::string& material_name)
+mfem::Coefficient& MaterialLibrary::MakeSheetLambdaCoefficient(
+    const std::string& material_name)
 {
-  const auto& mech = RequireSheetMechanical(material_name);
-  const double E = RequireParameter(mech, material_name, "E");
-  const double nu = RequireParameter(mech, material_name, "nu");
+  const double E = GetSheetYoungsModulus(material_name);
+  const double nu = GetSheetPoissonsRatio(material_name);
   return MakeScalarCoefficient(ComputeLambda(E, nu));
 }
 
-mfem::Coefficient& MaterialLibrary::MakeSheetMuCoefficient(const std::string& material_name)
+mfem::Coefficient& MaterialLibrary::MakeSheetMuCoefficient(
+    const std::string& material_name)
 {
-  const auto& mech = RequireSheetMechanical(material_name);
-  const double E = RequireParameter(mech, material_name, "E");
-  const double nu = RequireParameter(mech, material_name, "nu");
+  const double E = GetSheetYoungsModulus(material_name);
+  const double nu = GetSheetPoissonsRatio(material_name);
   return MakeScalarCoefficient(ComputeMu(E, nu));
 }
 
-mfem::Coefficient& MaterialLibrary::MakeSheetAlphaCoefficient(const std::string& material_name)
+mfem::Coefficient& MaterialLibrary::MakeSheetAlphaCoefficient(
+    const std::string& material_name)
 {
-  const auto& thermo = RequireSheetThermoelastic(material_name);
-  const double alpha = RequireParameter(thermo, material_name, "alpha");
-  return MakeScalarCoefficient(alpha);
+  return MakeScalarCoefficient(GetSheetAlpha(material_name));
 }
 
-double MaterialLibrary::GetBulkYoungsModulus(const std::string& material_name) const
-{
-  const auto& mech = RequireBulkMechanical(material_name);
-  return RequireParameter(mech, material_name, "E");
-}
-
-double MaterialLibrary::GetBulkPoissonsRatio(const std::string& material_name) const
+double MaterialLibrary::GetBulkYoungsModulus(
+    const std::string& material_name) const
 {
   const auto& mech = RequireBulkMechanical(material_name);
-  return RequireParameter(mech, material_name, "nu");
+  return RequireAnyParameter(mech, material_name, {"E", "youngs_modulus"});
 }
 
-double MaterialLibrary::GetSheetYoungsModulus(const std::string& material_name) const
+double MaterialLibrary::GetBulkPoissonsRatio(
+    const std::string& material_name) const
 {
-  const auto& mech = RequireSheetMechanical(material_name);
-  return RequireParameter(mech, material_name, "E");
+  const auto& mech = RequireBulkMechanical(material_name);
+  return RequireAnyParameter(mech, material_name, {"nu", "poisson_ratio"});
 }
 
-double MaterialLibrary::GetSheetPoissonsRatio(const std::string& material_name) const
-{
-  const auto& mech = RequireSheetMechanical(material_name);
-  return RequireParameter(mech, material_name, "nu");
-}
-
-double MaterialLibrary::GetBulkReferenceTemperature(const std::string& material_name) const
+double MaterialLibrary::GetBulkAlpha(const std::string& material_name) const
 {
   const auto& thermo = RequireBulkThermoelastic(material_name);
-  return RequireParameter(thermo, material_name, "T_ref");
+  return RequireAnyParameter(thermo, material_name, {"alpha", "cte"});
 }
 
-double MaterialLibrary::GetSheetReferenceTemperature(const std::string& material_name) const
+double MaterialLibrary::GetSheetYoungsModulus(
+    const std::string& material_name) const
+{
+  const auto& mech = RequireSheetMechanical(material_name);
+  return RequireAnyParameter(mech, material_name, {"E", "youngs_modulus"});
+}
+
+double MaterialLibrary::GetSheetPoissonsRatio(
+    const std::string& material_name) const
+{
+  const auto& mech = RequireSheetMechanical(material_name);
+  return RequireAnyParameter(mech, material_name, {"nu", "poisson_ratio"});
+}
+
+double MaterialLibrary::GetSheetAlpha(const std::string& material_name) const
 {
   const auto& thermo = RequireSheetThermoelastic(material_name);
-  return RequireParameter(thermo, material_name, "T_ref");
+  return RequireAnyParameter(thermo, material_name, {"alpha", "cte"});
 }
 
 double MaterialLibrary::GetSheetThickness(const std::string& material_name) const
 {
   const auto& mech = RequireSheetMechanical(material_name);
-  return RequireParameter(mech, material_name, "thickness");
+  return RequireAnyParameter(mech, material_name, {"thickness"});
 }
 
-const ConstitutiveModelConfig& MaterialLibrary::RequireBulkMechanical(const std::string& material_name) const
+const ConstitutiveModelConfig& MaterialLibrary::RequireBulkMechanical(
+    const std::string& material_name) const
 {
   const auto& mat = GetMaterial(material_name);
   if (!mat.bulk_mechanical)
   {
-    throw std::runtime_error("Material '" + material_name + "' is missing bulk_mechanical.");
+    throw std::runtime_error("Material '" + material_name +
+                             "' is missing bulk_mechanical.");
   }
+
   return *mat.bulk_mechanical;
 }
 
-const ConstitutiveModelConfig& MaterialLibrary::RequireBulkThermoelastic(const std::string& material_name) const
+const ConstitutiveModelConfig& MaterialLibrary::RequireBulkThermoelastic(
+    const std::string& material_name) const
 {
   const auto& mat = GetMaterial(material_name);
   if (!mat.bulk_thermoelastic)
   {
-    throw std::runtime_error("Material '" + material_name + "' is missing bulk_thermoelastic.");
+    throw std::runtime_error("Material '" + material_name +
+                             "' is missing bulk_thermoelastic.");
   }
+
   return *mat.bulk_thermoelastic;
 }
 
-const ConstitutiveModelConfig& MaterialLibrary::RequireSheetMechanical(const std::string& material_name) const
+const ConstitutiveModelConfig& MaterialLibrary::RequireSheetMechanical(
+    const std::string& material_name) const
 {
   const auto& mat = GetMaterial(material_name);
   if (!mat.sheet_mechanical)
   {
-    throw std::runtime_error("Material '" + material_name + "' is missing sheet_mechanical.");
+    throw std::runtime_error("Material '" + material_name +
+                             "' is missing sheet_mechanical.");
   }
+
   return *mat.sheet_mechanical;
 }
 
-const ConstitutiveModelConfig& MaterialLibrary::RequireSheetThermoelastic(const std::string& material_name) const
+const ConstitutiveModelConfig& MaterialLibrary::RequireSheetThermoelastic(
+    const std::string& material_name) const
 {
   const auto& mat = GetMaterial(material_name);
   if (!mat.sheet_thermoelastic)
   {
-    throw std::runtime_error("Material '" + material_name + "' is missing sheet_thermoelastic.");
+    throw std::runtime_error("Material '" + material_name +
+                             "' is missing sheet_thermoelastic.");
   }
+
   return *mat.sheet_thermoelastic;
 }
 
-double MaterialLibrary::RequireParameter(const ConstitutiveModelConfig& cfg,
-                                         const std::string& material_name,
-                                         const std::string& param_name)
+double MaterialLibrary::RequireAnyParameter(
+    const ConstitutiveModelConfig& cfg,
+    const std::string& material_name,
+    const std::vector<std::string>& param_names)
 {
-  auto it = cfg.parameters.find(param_name);
-  if (it == cfg.parameters.end())
+  for (const auto& param_name : param_names)
   {
-    throw std::runtime_error("Material '" + material_name +
-                             "' is missing parameter '" + param_name + "'.");
+    auto it = cfg.parameters.find(param_name);
+    if (it != cfg.parameters.end())
+    {
+      return it->second;
+    }
   }
-  return it->second;
+
+  std::string names;
+  for (std::size_t i = 0; i < param_names.size(); ++i)
+  {
+    if (i > 0)
+    {
+      names += ", ";
+    }
+    names += param_names[i];
+  }
+
+  throw std::runtime_error("Material '" + material_name +
+                           "' is missing one of parameters: " + names + ".");
 }
 
 } // namespace gsheet3d::app

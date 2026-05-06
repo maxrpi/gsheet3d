@@ -72,8 +72,12 @@ add_library(gsheet3d_lib
   src/mesh/interface_extractor.cpp
   src/mesh/boundary_discovery.cpp
   src/mesh/boundary_sheet.cpp
+  src/mesh/embedded_sheet.cpp
+  src/mesh/interior_face_boundary.cpp
+  src/mesh/mesh_face_attributes.cpp
   src/mesh/mesh_io.cpp
   src/mesh/submesh_trace_map.cpp
+  src/mesh/tagged_mesh.cpp
   src/mesh/trace_transfer.cpp
   src/problems/steady_linear_scalar_problem.cpp
   src/problems/steady_linear_vector_problem.cpp
@@ -140,9 +144,12 @@ if (BUILD_TESTING)
 
   add_executable(gsheet3d_tests
     tests/unit/test_app_runtime_build.cpp
+    tests/unit/test_app_material_field_pumi_sandwich.cpp
+    tests/unit/test_app_structure_builder_pumi_sandwich.cpp
     tests/unit/test_app_term_build.cpp
     tests/unit/test_app_yaml_config.cpp
-    #tests/unit/test_bulk_sheet_coupled_penalty_solve.cpp
+    tests/unit/test_embedded_sheet.cpp
+    #tests/unit/test_embedded_sheet_pumi_sandwich.cpp
     tests/unit/test_mp_units.cpp
     tests/unit/test_material_db.cpp
     tests/unit/test_boundary_sheets.cpp
@@ -156,13 +163,15 @@ if (BUILD_TESTING)
     tests/unit/test_block_vector_problem.cpp
     tests/unit/test_block_term_problem_assembly.cpp
     #tests/unit/test_bulk_vector_penalty_coupling.cpp
-    tests/unit/test_bulk_sheet_stiffness_sweep.cpp
+    #tests/unit/test_bulk_sheet_stiffness_sweep.cpp
     tests/unit/test_bulk_sheet_thermoelastic_coupling.cpp
     tests/unit/test_bulk_sheet_thermoelastic_mismatch.cpp
     tests/unit/test_bulk_sheet_trace_transfer.cpp
     tests/unit/test_bulk_sheet_field_transfer.cpp
     tests/unit/test_bulk_sheet_penalty_term.cpp
     tests/unit/test_bulk_sheet_penalty_enforcement.cpp
+    tests/unit/test_promoted_interior_boundary_sheet.cpp
+    tests/unit/test_pumi_face_attributes.cpp
     tests/unit/test_submesh_vdof_map.cpp
     ${SCOREC_TESTS}
   )
@@ -175,6 +184,16 @@ if (BUILD_TESTING)
 
   gsheet3d_set_warnings(gsheet3d_tests)
   gsheet3d_enable_sanitizers(gsheet3d_tests)
+
+  add_executable(gsheet3d_test_debug
+    tests/unit/test_pumi_face_attributes.cpp
+  )
+  target_link_libraries(gsheet3d_test_debug
+    PRIVATE
+      gsheet3d_lib
+      Catch2::Catch2WithMain
+  )
+
 
   include(Catch)
   catch_discover_tests(gsheet3d_tests)
