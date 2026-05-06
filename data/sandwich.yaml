@@ -1,0 +1,116 @@
+problem:
+  name: graphene_sheet_two_region_thermoelastic_test
+
+  formulation:
+    regime: steady
+
+  mesh:
+    type: pumi
+    mesh_file: data/sandwich.smb
+    model_file: data/sandwich.dmg
+
+  structure:
+    type: sandwich
+
+    bulk_layers:
+      - id: substrate
+        thickness: 3.0
+        in_plane_size:
+          x: 10.0
+          y: 10.0
+        material: SiO2
+
+      - id: overdeposit
+        thickness: 0.5
+        in_plane_size:
+          x: 4.0
+          y: 4.0
+        material: BN
+
+    sheets:
+      - id: graphene_sheet
+        material: graphene
+        source:
+          type: face_attributes
+          attributes: [7]
+
+  materials:
+    SiO2:
+      bulk_mechanical:
+        constitutive_model: isotropic_linear_elastic
+        parameters:
+          youngs_modulus: 70.0e9
+          poisson_ratio: 0.17
+
+      bulk_thermoelastic:
+        constitutive_model: isotropic_thermal_expansion
+        parameters:
+          cte: 0.5e-6
+          reference_temperature: 25.0
+          final_temperature: 50.0
+
+    BN:
+      bulk_mechanical:
+        constitutive_model: isotropic_linear_elastic
+        parameters:
+          youngs_modulus: 80.0e9
+          poisson_ratio: 0.20
+
+      bulk_thermoelastic:
+        constitutive_model: isotropic_thermal_expansion
+        parameters:
+          cte: 1.0e-6
+          reference_temperature: 25.0
+          final_temperature: 50.0
+
+    graphene:
+      sheet_mechanical:
+        constitutive_model: isotropic_membrane_elastic
+        parameters:
+          youngs_modulus: 1.0e12
+          poisson_ratio: 0.16
+          thickness: 0.35e-9
+
+      sheet_thermoelastic:
+        constitutive_model: isotropic_membrane_thermal_expansion
+        parameters:
+          cte: -6.0e-6
+          reference_temperature: 25.0
+          final_temperature: 50.0
+          thickness: 0.35e-9
+
+  couplings:
+    mechanical:
+      - sheet: graphene_sheet
+        model: penalty_displacement_continuity
+        parameters:
+          stiffness: 1.0e15
+
+  boundary_conditions:
+    mechanical:
+      - region:
+          face: zmin
+        type: essential
+        components: [x, y, z]
+        value: [0.0, 0.0, 0.0]
+
+  solver:
+    linear:
+      type: iterative
+      method: minres
+      relative_tolerance: 1.0e-12
+      absolute_tolerance: 1.0e-14
+      max_iterations: 1000
+      print_level: 1
+
+  outputs:
+    directory: outputs/graphene_sheet_test
+    fields:
+      - bulk_displacement
+      - sheet_displacement
+    format:
+      mesh: vtk
+      fields: vtk
+    derived:
+      - graphene_sheet_average
+      - central_box_average
