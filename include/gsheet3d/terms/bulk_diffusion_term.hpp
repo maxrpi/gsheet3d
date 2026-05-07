@@ -1,10 +1,8 @@
 #pragma once
 
-#include <vector>
-
 #include "mfem.hpp"
+
 #include "gsheet3d/terms/linear_term.hpp"
-#include "gsheet3d/bc/marker_utils.hpp"
 
 namespace gsheet3d
 {
@@ -16,55 +14,57 @@ struct BulkDiffusionTerm : public ScalarLinearTerm
   {}
 
   BulkDiffusionTerm(mfem::Coefficient& conductivity_,
-                    const mfem::Array<int>& attributes_)
+                    const mfem::Array<int>& domain_attributes_)
     : conductivity(conductivity_),
-      attributes(attributes_)
+      domain_attributes(domain_attributes_)
   {}
 
   BulkDiffusionTerm(mfem::Coefficient& conductivity_,
                     mfem::Coefficient& source_,
-                    const mfem::Array<int>& attributes_ = {})
+                    const mfem::Array<int>& domain_attributes_ = {})
     : conductivity(conductivity_),
       source(&source_),
-      attributes(attributes_)
+      domain_attributes(domain_attributes_)
   {}
 
-  void AddBilinearFormIntegrators(mfem::BilinearForm& a) const
+  void AddBilinearFormIntegrators(mfem::BilinearForm& a) const override
   {
-    if (attributes.IsEmpty())
+    if (domain_attributes.IsEmpty())
     {
       a.AddDomainIntegrator(new mfem::DiffusionIntegrator(conductivity));
     }
     else
     {
-      mfem::Array<int> marker =
-          MakeDomainMarker(*a.FESpace()->GetMesh(), attributes);
-      a.AddDomainIntegrator(new mfem::DiffusionIntegrator(conductivity), marker);
+      a.AddDomainIntegrator(
+          new mfem::DiffusionIntegrator(conductivity),
+          DomainMarker(*a.FESpace()->GetMesh(), domain_attributes));
     }
   }
 
-  void AddLinearFormIntegrators(mfem::LinearForm& b) const
+  void AddLinearFormIntegrators(mfem::LinearForm& b) const override
   {
     if (source == nullptr)
     {
       return;
     }
 
-    if (attributes.IsEmpty())
+    if (domain_attributes.IsEmpty())
     {
       b.AddDomainIntegrator(new mfem::DomainLFIntegrator(*source));
     }
     else
     {
-      mfem::Array<int> marker =
-          MakeDomainMarker(*b.FESpace()->GetMesh(), attributes);
-      b.AddDomainIntegrator(new mfem::DomainLFIntegrator(*source), marker);
+      b.AddDomainIntegrator(
+          new mfem::DomainLFIntegrator(*source),
+          DomainMarker(*b.FESpace()->GetMesh(), domain_attributes));
     }
   }
 
   mfem::Coefficient& conductivity;
   mfem::Coefficient* source = nullptr;
-  mfem::Array<int> attributes;
+
+  // Domain attribute subset where this term applies
+  mfem::Array<int> domain_attributes;
 };
 
 } // namespace gsheet3d

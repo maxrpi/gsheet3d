@@ -133,6 +133,7 @@ struct BulkLayerConfig
   double thickness = 0.0;
   Vec2 in_plane_size;
   std::string material;
+  std::vector<int> region_attributes;
 };
 
 struct MeshSourceConfig
@@ -240,6 +241,7 @@ struct RegionConfig
   std::optional<std::string> face;
   std::optional<std::string> bulk;
   std::optional<std::string> sheet;
+  std::vector<int> boundary_attributes;
 };
 
 struct ThermalBoundaryConditionConfig

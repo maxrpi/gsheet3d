@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gsheet3d/app/builders/problem_builder.hpp"
 #include "gsheet3d/app/builders/field_builder.hpp"
 #include "gsheet3d/app/builders/material_builder.hpp"
 #include "gsheet3d/app/builders/structure_builder.hpp"
@@ -40,6 +41,23 @@ public:
     TermBuilder::Build(ctx, term_opts);
     return ctx;
   }
+
+  static SimulationContext BuildSteadyThermoelasticProblemContext(
+    const ProblemConfig& config,
+    const FieldBuilder::Options& field_opts = FieldBuilder::Options{},
+    const TermBuilder::Options& term_opts = TermBuilder::Options{})
+  {
+    ConfigValidator::ValidateOrThrow(config);
+
+    SimulationContext ctx(config);
+    MaterialBuilder::Build(ctx);
+    StructureBuilder::Build(ctx);
+    FieldBuilder::Build(ctx, field_opts);
+    TermBuilder::Build(ctx, term_opts);
+    ProblemBuilder::BuildSteadyThermoelasticProblem(ctx);
+    return ctx;
+  }
+
 };
 
 } // namespace gsheet3d::app

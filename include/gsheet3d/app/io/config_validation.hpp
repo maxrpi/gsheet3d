@@ -30,6 +30,8 @@ private:
                            std::vector<std::string>& errors);
   static void ValidateMaterials(const ProblemConfig& config,
                                 std::vector<std::string>& errors);
+  static void ValidateTerms(const ProblemConfig& config,
+                            std::vector<std::string>& errors);
   static void ValidateCouplings(const ProblemConfig& config,
                                 std::vector<std::string>& errors);
   static void ValidateBoundaryConditions(const ProblemConfig& config,

@@ -4,6 +4,11 @@ problem:
   formulation:
     regime: steady
 
+  temperature:
+    initializer: uniform
+    reference_temperature: 25.0
+    T: 50.0
+
   mesh:
     type: pumi
     mesh_file: data/sandwich.smb
@@ -19,6 +24,7 @@ problem:
           x: 10.0
           y: 10.0
         material: SiO2
+        region_attributes: [1]
 
       - id: overdeposit
         thickness: 0.5
@@ -26,6 +32,7 @@ problem:
           x: 4.0
           y: 4.0
         material: BN
+        region_attributes: [2]
 
     sheets:
       - id: graphene_sheet
@@ -46,8 +53,6 @@ problem:
         constitutive_model: isotropic_thermal_expansion
         parameters:
           cte: 0.5e-6
-          reference_temperature: 25.0
-          final_temperature: 50.0
 
     BN:
       bulk_mechanical:
@@ -60,8 +65,6 @@ problem:
         constitutive_model: isotropic_thermal_expansion
         parameters:
           cte: 1.0e-6
-          reference_temperature: 25.0
-          final_temperature: 50.0
 
     graphene:
       sheet_mechanical:
@@ -75,9 +78,6 @@ problem:
         constitutive_model: isotropic_membrane_thermal_expansion
         parameters:
           cte: -6.0e-6
-          reference_temperature: 25.0
-          final_temperature: 50.0
-          thickness: 0.35e-9
 
   couplings:
     mechanical:
@@ -89,7 +89,7 @@ problem:
   boundary_conditions:
     mechanical:
       - region:
-          face: zmin
+          boundary_attributes: [5]
         type: essential
         components: [x, y, z]
         value: [0.0, 0.0, 0.0]
@@ -97,17 +97,17 @@ problem:
   solver:
     linear:
       type: iterative
-      method: minres
-      relative_tolerance: 1.0e-12
-      absolute_tolerance: 1.0e-14
-      max_iterations: 1000
+      method: gmres
+      relative_tolerance: 1.0e-8
+      absolute_tolerance: 1.0e-8
+      max_iterations: 2000
       print_level: 1
 
   outputs:
     directory: outputs/graphene_sheet_test
     fields:
       - bulk_displacement
-      - sheet_displacement
+      - graphene_sheet_displacement
     format:
       mesh: vtk
       fields: vtk

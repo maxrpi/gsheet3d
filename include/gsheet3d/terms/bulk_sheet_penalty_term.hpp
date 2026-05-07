@@ -64,8 +64,8 @@ private:
   const BoundarySheet& sheet_;
   SubMeshTraceMap trace_map_;
 
-  int bulk_field_idx_  = -1;
-  int sheet_field_idx_ = -1;
+  int bulk_field_idx_;
+  int sheet_field_idx_;
 
   std::unique_ptr<mfem::ConstantCoefficient> owned_penalty_;
   mfem::Coefficient* penalty_ = nullptr;

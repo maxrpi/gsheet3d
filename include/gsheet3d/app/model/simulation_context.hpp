@@ -7,6 +7,8 @@
 
 #include "mfem.hpp"
 
+#include "gsheet3d/bc/bc.hpp"
+#include "gsheet3d/problems/steady_block_vector_problem.hpp"
 #include "gsheet3d/app/config/problem_config.hpp"
 #include "gsheet3d/app/model/field_registry.hpp"
 #include "gsheet3d/app/model/material_library.hpp"
@@ -71,6 +73,10 @@ public:
   // Backward-compatible alias for older boundary-sheet-only code.
   BoundarySheet& RequireSheet(const std::string& id);
   const BoundarySheet& RequireSheet(const std::string& id) const;
+  std::vector<std::unique_ptr<mfem::VectorCoefficient>> owned_vector_coefficients;
+  std::vector<std::unique_ptr<VectorEssentialBC>> owned_vector_essential_bcs;
+
+  std::unique_ptr<SteadyBlockVectorProblem> steady_block_vector_problem;
 };
 
 } // namespace gsheet3d::app

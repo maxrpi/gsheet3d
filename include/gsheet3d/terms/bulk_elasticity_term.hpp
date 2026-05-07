@@ -1,8 +1,8 @@
 #pragma once
 
 #include "mfem.hpp"
+
 #include "gsheet3d/terms/linear_term.hpp"
-#include "gsheet3d/bc/marker_utils.hpp"
 
 namespace gsheet3d
 {
@@ -17,34 +17,36 @@ struct BulkElasticityTerm : public VectorLinearTerm
 
   BulkElasticityTerm(mfem::Coefficient& lambda_,
                      mfem::Coefficient& mu_,
-                     const mfem::Array<int>& attributes_)
+                     const mfem::Array<int>& domain_attributes_)
     : lambda(lambda_),
       mu(mu_),
-      attributes(attributes_)
+      domain_attributes(domain_attributes_)
   {}
 
-  void AddBilinearFormIntegrators(mfem::BilinearForm& a) const
+  void AddBilinearFormIntegrators(mfem::BilinearForm& a) const override
   {
-    if (attributes.IsEmpty())
+    if (domain_attributes.IsEmpty())
     {
       a.AddDomainIntegrator(new mfem::ElasticityIntegrator(lambda, mu));
     }
     else
     {
-      mfem::Array<int> marker =
-          MakeDomainMarker(*a.FESpace()->GetMesh(), attributes);
-      a.AddDomainIntegrator(new mfem::ElasticityIntegrator(lambda, mu), marker);
+      a.AddDomainIntegrator(
+          new mfem::ElasticityIntegrator(lambda, mu),
+          DomainMarker(*a.FESpace()->GetMesh(), domain_attributes));
     }
   }
 
-  void AddLinearFormIntegrators(mfem::LinearForm& b) const
+  void AddLinearFormIntegrators(mfem::LinearForm& b) const override
   {
     (void)b;
   }
 
   mfem::Coefficient& lambda;
   mfem::Coefficient& mu;
-  mfem::Array<int> attributes;
+
+  // Attribute subset where this term applies, e.g. [1] for SiO2.
+  mfem::Array<int> domain_attributes;
 };
 
 } // namespace gsheet3d
