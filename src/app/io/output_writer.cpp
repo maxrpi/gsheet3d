@@ -1,4 +1,5 @@
 #include "gsheet3d/app/io/output_writer.hpp"
+#include "gsheet3d/app/io/probe_writer.hpp"
 
 #include <cmath>
 #include <filesystem>
@@ -297,6 +298,7 @@ void OutputWriter::Write(const SimulationContext& ctx)
 {
   WriteRequestedFields(ctx);
   WriteDerivedFields(ctx);
+  ProbeWriter::Write(ctx);
 }
 
 void OutputWriter::WriteRequestedFields(const SimulationContext& ctx)

@@ -136,6 +136,20 @@ Vec2 ReadVec2(const YAML::Node& node)
   return v;
 }
 
+std::array<double, 3> ReadDoubleArray3(const YAML::Node& node,
+                                       const std::string& context)
+{
+  if (!node || !node.IsSequence() || node.size() != 3)
+  {
+    throw std::runtime_error(context + " must be a 3-entry sequence.");
+  }
+
+  return {
+      node[0].as<double>(),
+      node[1].as<double>(),
+      node[2].as<double>()};
+}
+
 TimeConfig ReadTimeConfig(const YAML::Node& node)
 {
   TimeConfig cfg;
@@ -748,6 +762,71 @@ void ReadOutputsConfig(const YAML::Node& problem, ProblemConfig& cfg)
         RequireScalar<std::string>(outputs["format"], "mesh"));
     cfg.outputs.format.fields = ParseOutputFormat(
         RequireScalar<std::string>(outputs["format"], "fields"));
+  }
+  if (outputs["probes"])
+  {
+    for (const auto& probe_node : outputs["probes"])
+    {
+      ProbeConfig probe;
+
+      if (!probe_node["id"])
+      {
+        throw std::runtime_error("Each output probe must specify id.");
+      }
+
+      if (!probe_node["domain"])
+      {
+        throw std::runtime_error("Output probe '" +
+                                probe_node["id"].as<std::string>() +
+                                "' must specify domain.");
+      }
+
+      if (!probe_node["quantity"])
+      {
+        throw std::runtime_error("Output probe '" +
+                                probe_node["id"].as<std::string>() +
+                                "' must specify quantity.");
+      }
+
+      probe.id = probe_node["id"].as<std::string>();
+      probe.domain = probe_node["domain"].as<std::string>();
+      probe.quantity = probe_node["quantity"].as<std::string>();
+
+      const auto region_node = probe_node["region"];
+      if (!region_node)
+      {
+        throw std::runtime_error("Output probe '" + probe.id +
+                                "' must specify region.");
+      }
+
+      const std::string region_type =
+          region_node["type"] ? region_node["type"].as<std::string>() : "";
+
+      if (region_type != "box")
+      {
+        throw std::runtime_error("Output probe '" + probe.id +
+                                "' currently supports only region.type: box.");
+      }
+
+      probe.box.min =
+          ReadDoubleArray3(region_node["min"],
+                          "Output probe '" + probe.id + "' region.min");
+
+      probe.box.max =
+          ReadDoubleArray3(region_node["max"],
+                          "Output probe '" + probe.id + "' region.max");
+
+      for (int d = 0; d < 3; ++d)
+      {
+        if (probe.box.max[d] <= probe.box.min[d])
+        {
+          throw std::runtime_error("Output probe '" + probe.id +
+                                  "' has box max <= min.");
+        }
+      }
+
+      cfg.outputs.probes.push_back(probe);
+    }
   }
 }
 

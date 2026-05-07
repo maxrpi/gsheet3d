@@ -4,6 +4,7 @@
 #include <optional>
 #include <string>
 #include <vector>
+#include <array>
 
 namespace gsheet3d::app
 {
@@ -288,12 +289,28 @@ struct OutputFormatConfig
   OutputFormat fields = OutputFormat::VTK;
 };
 
+struct BoxProbeRegionConfig
+{
+  std::array<double, 3> min = {0.0, 0.0, 0.0};
+  std::array<double, 3> max = {0.0, 0.0, 0.0};
+};
+
+
+struct ProbeConfig
+{
+  std::string id;
+  std::string domain;    // currently only "bulk"
+  std::string quantity;  // currently "temperature" or "strain"
+  BoxProbeRegionConfig box;
+};
+
 struct OutputConfig
 {
   std::string directory = "outputs";
   std::vector<std::string> fields;
   OutputFormatConfig format;
   std::vector<std::string> derived;
+  std::vector<ProbeConfig> probes;
 };
 
 struct ProblemConfig
