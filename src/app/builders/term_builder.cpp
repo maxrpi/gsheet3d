@@ -1,9 +1,11 @@
 #include "gsheet3d/app/builders/term_builder.hpp"
 
+#include <map>
 #include <memory>
 #include <stdexcept>
 #include <string>
 
+#include "gsheet3d/core/mfem_array_utils.hpp"
 #include "gsheet3d/terms/bulk_elasticity_term.hpp"
 #include "gsheet3d/terms/bulk_sheet_penalty_term.hpp"
 #include "gsheet3d/terms/bulk_thermal_strain_term.hpp"
@@ -14,28 +16,6 @@ namespace gsheet3d::app
 {
 namespace
 {
-
-const BulkLayerConfig& RequireSingleBulkLayer(const ProblemConfig& cfg)
-{
-  if (cfg.structure.bulk_layers.size() != 1)
-  {
-    throw std::runtime_error(
-        "Current TermBuilder supports exactly one bulk layer.");
-  }
-
-  return cfg.structure.bulk_layers.front();
-}
-
-const SheetConfig& RequireSingleSheet(const ProblemConfig& cfg)
-{
-  if (cfg.structure.sheets.size() != 1)
-  {
-    throw std::runtime_error(
-        "Current TermBuilder supports exactly one sheet.");
-  }
-
-  return cfg.structure.sheets.front();
-}
 
 double RequireReferenceTemperature(const ProblemConfig& cfg)
 {
@@ -61,6 +41,18 @@ double RequireParameter(const std::map<std::string, double>& parameters,
   return it->second;
 }
 
+std::string TermName(const std::string& base,
+                     const std::string& id,
+                     bool use_suffix)
+{
+  if (!use_suffix)
+  {
+    return base;
+  }
+
+  return base + ":" + id;
+}
+
 } // namespace
 
 void TermBuilder::Build(SimulationContext& ctx)
@@ -77,90 +69,143 @@ void TermBuilder::Build(SimulationContext& ctx, const Options& opts)
 
 void TermBuilder::BuildBulkTerms(SimulationContext& ctx, const Options& opts)
 {
-  const auto& bulk = RequireSingleBulkLayer(ctx.config);
+  const bool multiple_bulk_layers = ctx.config.structure.bulk_layers.size() > 1;
+  const double T_ref = RequireReferenceTemperature(ctx.config);
 
-  if (opts.build_bulk_mechanics)
+  for (const auto& bulk : ctx.config.structure.bulk_layers)
   {
-    mfem::Coefficient& lambda =
-        ctx.materials.MakeBulkLambdaCoefficient(bulk.material);
-    mfem::Coefficient& mu =
-        ctx.materials.MakeBulkMuCoefficient(bulk.material);
+    if (bulk.material.empty())
+    {
+      throw std::runtime_error("Bulk layer '" + bulk.id +
+                               "' is missing material.");
+    }
 
-    ctx.terms.AddVectorLinear(
-        "bulk_elasticity",
-        std::make_unique<gsheet3d::BulkElasticityTerm>(lambda, mu));
-  }
+    const bool has_region_attrs = !bulk.region_attributes.empty();
 
-  if (opts.build_bulk_thermal_strain)
-  {
-    mfem::Coefficient& lambda =
-        ctx.materials.MakeBulkLambdaCoefficient(bulk.material);
-    mfem::Coefficient& mu =
-        ctx.materials.MakeBulkMuCoefficient(bulk.material);
-    mfem::Coefficient& alpha =
-        ctx.materials.MakeBulkAlphaCoefficient(bulk.material);
+    mfem::Array<int> domain_attrs;
+    if (has_region_attrs)
+    {
+      domain_attrs = gsheet3d::make_mfem_array(bulk.region_attributes);
+    }
 
-    const double T_ref = RequireReferenceTemperature(ctx.config);
+    if (opts.build_bulk_mechanics)
+    {
+      mfem::Coefficient& lambda =
+          ctx.materials.MakeBulkLambdaCoefficient(bulk.material);
+      mfem::Coefficient& mu =
+          ctx.materials.MakeBulkMuCoefficient(bulk.material);
 
-    ctx.terms.AddVectorLinear(
-        "bulk_thermal_strain",
-        std::make_unique<gsheet3d::BulkThermalStrainTerm>(
-            lambda,
-            mu,
-            alpha,
-            ctx.fields.GetScalar("bulk_temperature"),
-            T_ref));
+      if (has_region_attrs)
+      {
+        ctx.terms.AddVectorLinear(
+            TermName("bulk_elasticity", bulk.id, multiple_bulk_layers),
+            std::make_unique<gsheet3d::BulkElasticityTerm>(
+                lambda,
+                mu,
+                domain_attrs));
+      }
+      else
+      {
+        ctx.terms.AddVectorLinear(
+            TermName("bulk_elasticity", bulk.id, multiple_bulk_layers),
+            std::make_unique<gsheet3d::BulkElasticityTerm>(
+                lambda,
+                mu));
+      }
+    }
+
+    if (opts.build_bulk_thermal_strain)
+    {
+      mfem::Coefficient& lambda =
+          ctx.materials.MakeBulkLambdaCoefficient(bulk.material);
+      mfem::Coefficient& mu =
+          ctx.materials.MakeBulkMuCoefficient(bulk.material);
+      mfem::Coefficient& alpha =
+          ctx.materials.MakeBulkAlphaCoefficient(bulk.material);
+
+      if (has_region_attrs)
+      {
+        ctx.terms.AddVectorLinear(
+            TermName("bulk_thermal_strain", bulk.id, multiple_bulk_layers),
+            std::make_unique<gsheet3d::BulkThermalStrainTerm>(
+                lambda,
+                mu,
+                alpha,
+                ctx.fields.GetScalar("bulk_temperature"),
+                T_ref,
+                domain_attrs));
+      }
+      else
+      {
+        ctx.terms.AddVectorLinear(
+            TermName("bulk_thermal_strain", bulk.id, multiple_bulk_layers),
+            std::make_unique<gsheet3d::BulkThermalStrainTerm>(
+                lambda,
+                mu,
+                alpha,
+                ctx.fields.GetScalar("bulk_temperature"),
+                T_ref));
+      }
+    }
   }
 }
 
 void TermBuilder::BuildSheetTerms(SimulationContext& ctx, const Options& opts)
 {
-  const auto& sheet = RequireSingleSheet(ctx.config);
+  const bool multiple_sheets = ctx.config.structure.sheets.size() > 1;
+  const double T_ref = RequireReferenceTemperature(ctx.config);
 
-  const double E = ctx.materials.GetSheetYoungsModulus(sheet.material);
-  const double nu = ctx.materials.GetSheetPoissonsRatio(sheet.material);
-  const double thickness = ctx.materials.GetSheetThickness(sheet.material);
-
-  const double lambda_val =
-      thickness * (E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu)));
-  const double mu_val =
-      thickness * (E / (2.0 * (1.0 + nu)));
-
-  if (opts.build_sheet_mechanics)
+  for (const auto& sheet : ctx.config.structure.sheets)
   {
-    mfem::Coefficient& lambda_t =
-        ctx.materials.MakeScalarCoefficient(lambda_val);
-    mfem::Coefficient& mu_t =
-        ctx.materials.MakeScalarCoefficient(mu_val);
+    if (sheet.material.empty())
+    {
+      throw std::runtime_error("Sheet '" + sheet.id +
+                               "' is missing material.");
+    }
 
-    ctx.terms.AddVectorLinear(
-        "sheet_elasticity",
-        std::make_unique<gsheet3d::MembraneElasticityTerm>(
-            lambda_t,
-            mu_t));
-  }
+    const double E = ctx.materials.GetSheetYoungsModulus(sheet.material);
+    const double nu = ctx.materials.GetSheetPoissonsRatio(sheet.material);
+    const double thickness = ctx.materials.GetSheetThickness(sheet.material);
 
-  if (opts.build_sheet_thermal_strain)
-  {
-    mfem::Coefficient& lambda_t =
-        ctx.materials.MakeScalarCoefficient(lambda_val);
-    mfem::Coefficient& mu_t =
-        ctx.materials.MakeScalarCoefficient(mu_val);
-    mfem::Coefficient& alpha =
-        ctx.materials.MakeSheetAlphaCoefficient(sheet.material);
+    const double lambda_val =
+        thickness * (E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu)));
+    const double mu_val =
+        thickness * (E / (2.0 * (1.0 + nu)));
 
-    const double T_ref = RequireReferenceTemperature(ctx.config);
+    if (opts.build_sheet_mechanics)
+    {
+      mfem::Coefficient& lambda_t =
+          ctx.materials.MakeScalarCoefficient(lambda_val);
+      mfem::Coefficient& mu_t =
+          ctx.materials.MakeScalarCoefficient(mu_val);
 
-    const std::string sheet_temp_name = sheet.id + "_temperature";
+      ctx.terms.AddVectorLinear(
+          TermName("sheet_elasticity", sheet.id, multiple_sheets),
+          std::make_unique<gsheet3d::MembraneElasticityTerm>(
+              lambda_t,
+              mu_t));
+    }
 
-    ctx.terms.AddVectorLinear(
-        "sheet_thermal_strain",
-        std::make_unique<gsheet3d::MembraneThermalStrainTerm>(
-            lambda_t,
-            mu_t,
-            alpha,
-            ctx.fields.GetScalar(sheet_temp_name).X(),
-            T_ref));
+    if (opts.build_sheet_thermal_strain)
+    {
+      mfem::Coefficient& lambda_t =
+          ctx.materials.MakeScalarCoefficient(lambda_val);
+      mfem::Coefficient& mu_t =
+          ctx.materials.MakeScalarCoefficient(mu_val);
+      mfem::Coefficient& alpha =
+          ctx.materials.MakeSheetAlphaCoefficient(sheet.material);
+
+      const std::string sheet_temp_name = sheet.id + "_temperature";
+
+      ctx.terms.AddVectorLinear(
+          TermName("sheet_thermal_strain", sheet.id, multiple_sheets),
+          std::make_unique<gsheet3d::MembraneThermalStrainTerm>(
+              lambda_t,
+              mu_t,
+              alpha,
+              ctx.fields.GetScalar(sheet_temp_name).X(),
+              T_ref));
+    }
   }
 }
 
@@ -171,32 +216,33 @@ void TermBuilder::BuildCouplingTerms(SimulationContext& ctx, const Options& opts
     return;
   }
 
-  if (ctx.config.couplings.mechanical.empty())
+  for (const auto& coupling : ctx.config.couplings.mechanical)
   {
-    return;
+    if (coupling.model != CouplingModel::PenaltyDisplacementContinuity)
+    {
+      throw std::runtime_error(
+          "Current TermBuilder only supports penalty displacement continuity.");
+    }
+
+    const double stiffness =
+        RequireParameter(coupling.parameters,
+                         "stiffness",
+                         "Mechanical coupling entry for sheet '" +
+                             coupling.sheet + "'");
+
+    BoundarySheet& sheet = ctx.RequireBoundarySheet(coupling.sheet);
+
+    const std::string name =
+        ctx.config.couplings.mechanical.size() == 1
+            ? "bulk_sheet_penalty"
+            : "bulk_sheet_penalty:" + coupling.sheet;
+
+    ctx.terms.AddBlockCoupling(
+        name,
+        std::make_unique<gsheet3d::BulkSheetPenaltyTerm>(
+            sheet,
+            stiffness));
   }
-
-  if (ctx.config.couplings.mechanical.size() != 1)
-  {
-    throw std::runtime_error(
-        "Current TermBuilder supports exactly one mechanical coupling entry.");
-  }
-
-  const auto& coupling = ctx.config.couplings.mechanical.front();
-
-  const double stiffness =
-      RequireParameter(coupling.parameters,
-                       "stiffness",
-                       "Mechanical coupling entry for sheet '" +
-                           coupling.sheet + "'");
-
-  BoundarySheet& sheet = ctx.RequireBoundarySheet(coupling.sheet);
-
-  ctx.terms.AddBlockCoupling(
-      "bulk_sheet_penalty",
-      std::make_unique<gsheet3d::BulkSheetPenaltyTerm>(
-          sheet,
-          stiffness));
 }
 
 } // namespace gsheet3d::app

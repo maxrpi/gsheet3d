@@ -9,6 +9,7 @@
 
 #include "gsheet3d/bc/bc.hpp"
 #include "gsheet3d/problems/steady_block_vector_problem.hpp"
+#include "gsheet3d/problems/steady_linear_scalar_problem.hpp"
 #include "gsheet3d/app/config/problem_config.hpp"
 #include "gsheet3d/app/model/field_registry.hpp"
 #include "gsheet3d/app/model/material_library.hpp"
@@ -75,8 +76,13 @@ public:
   const BoundarySheet& RequireSheet(const std::string& id) const;
   std::vector<std::unique_ptr<mfem::VectorCoefficient>> owned_vector_coefficients;
   std::vector<std::unique_ptr<VectorEssentialBC>> owned_vector_essential_bcs;
+  std::vector<std::unique_ptr<gsheet3d::ScalarLinearTerm>> owned_scalar_terms;
+  std::vector<std::unique_ptr<mfem::Coefficient>> owned_scalar_coefficients;
+  std::vector<std::unique_ptr<gsheet3d::ScalarEssentialBC>> owned_scalar_essential_bcs;
+  std::vector<std::unique_ptr<gsheet3d::ScalarNaturalBC>> owned_scalar_natural_bcs;
 
   std::unique_ptr<SteadyBlockVectorProblem> steady_block_vector_problem;
+  std::unique_ptr<gsheet3d::SteadyLinearScalarProblem> steady_thermal_problem;
 };
 
 } // namespace gsheet3d::app

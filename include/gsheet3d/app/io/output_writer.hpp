@@ -12,6 +12,7 @@ public:
 
 private:
   static void WriteRequestedFields(const SimulationContext& ctx);
+  static void WriteDerivedFields(const SimulationContext& ctx);
 };
 
 } // namespace gsheet3d::app

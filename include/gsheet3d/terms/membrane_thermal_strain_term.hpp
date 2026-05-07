@@ -28,13 +28,13 @@ struct MembraneThermalStrainTerm : public VectorLinearTerm
                             mfem::Coefficient& alpha_,
                             const mfem::GridFunction& temperature_,
                             double T_ref_,
-                            const mfem::Array<int>& attributes_)
+                            const mfem::Array<int>& domain_attributes_)
     : lambda(lambda_),
       mu(mu_),
       alpha(alpha_),
       temperature(temperature_),
       T_ref(T_ref_),
-      attributes(attributes_)
+      domain_attributes(domain_attributes_)
   {}
 
   void AddBilinearFormIntegrators(mfem::BilinearForm& a) const override
@@ -53,18 +53,16 @@ struct MembraneThermalStrainTerm : public VectorLinearTerm
     MFEM_VERIFY(b.FESpace()->GetVDim() == 3,
                 "MembraneThermalStrainTerm currently requires a 3-component displacement field.");
 
-    if (attributes.IsEmpty())
+    if (domain_attributes.IsEmpty())
     {
       b.AddDomainIntegrator(
           new MembraneThermalStrainIntegrator(lambda, mu, alpha, temperature, T_ref));
     }
     else
     {
-      mfem::Array<int> marker =
-          MakeDomainMarker(*b.FESpace()->GetMesh(), attributes);
       b.AddDomainIntegrator(
           new MembraneThermalStrainIntegrator(lambda, mu, alpha, temperature, T_ref),
-          marker);
+          DomainMarker(*b.FESpace()->GetMesh(), domain_attributes));
     }
   }
 
@@ -73,6 +71,6 @@ struct MembraneThermalStrainTerm : public VectorLinearTerm
   mfem::Coefficient& alpha;
   const mfem::GridFunction& temperature;
   double T_ref;
-  mfem::Array<int> attributes;
+  mfem::Array<int> domain_attributes;
 };
 } // namespace gsheet3d

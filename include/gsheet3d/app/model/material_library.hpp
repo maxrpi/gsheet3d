@@ -28,6 +28,7 @@ public:
   mfem::Coefficient& MakeBulkLambdaCoefficient(const std::string& material_name);
   mfem::Coefficient& MakeBulkMuCoefficient(const std::string& material_name);
   mfem::Coefficient& MakeBulkAlphaCoefficient(const std::string& material_name);
+  mfem::Coefficient& MakeBulkThermalConductivityCoefficient(const std::string& material_name);
 
   mfem::Coefficient& MakeSheetLambdaCoefficient(const std::string& material_name);
   mfem::Coefficient& MakeSheetMuCoefficient(const std::string& material_name);
@@ -36,6 +37,7 @@ public:
   double GetBulkYoungsModulus(const std::string& material_name) const;
   double GetBulkPoissonsRatio(const std::string& material_name) const;
   double GetBulkAlpha(const std::string& material_name) const;
+  double GetBulkThermalConductivity(const std::string& material_name) const;
 
   double GetSheetYoungsModulus(const std::string& material_name) const;
   double GetSheetPoissonsRatio(const std::string& material_name) const;

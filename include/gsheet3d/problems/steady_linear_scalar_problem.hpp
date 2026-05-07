@@ -13,6 +13,7 @@
 namespace gsheet3d
 {
 
+
 class SteadyLinearScalarProblem : public Problem
 {
 public:
@@ -23,7 +24,16 @@ public:
   void AddEssentialBC(const ScalarEssentialBC& bc);
   void AddNaturalBC(const ScalarNaturalBC& bc);
   void AddConvectiveBC(ScalarConvectiveBC&& bc); // ScalarConvectiveBC contains unique_ptr
+  struct SolverOptions
+  {
+    int max_iter = 500;
+    double rel_tol = 1.0e-12;
+    double abs_tol = 0.0;
+    int print_level = 0;
+    bool use_gmres = false;
+  };
 
+  void SetSolverOptions(const SolverOptions& opts);
   void SetRelTol(double rtol) { rel_tol_ = rtol; }
   void SetAbsTol(double atol) { abs_tol_ = atol; }
   void SetMaxIter(int max_iter) { max_iter_ = max_iter; }
@@ -51,6 +61,7 @@ private:
 
   mfem::Array<int> ess_tdof_list_;
 
+  SolverOptions solver_opts_;
   double rel_tol_ = 1e-12;
   double abs_tol_ = 0.0;
   int max_iter_ = 500;

@@ -48,13 +48,13 @@ struct BulkThermalStrainTerm : public VectorLinearTerm
                         mfem::Coefficient& alpha_,
                         const ScalarField& temperature_,
                         double T_ref_,
-                        const mfem::Array<int>& attributes_)
+                        const mfem::Array<int>& domain_attributes_)
     : lambda(lambda_),
       mu(mu_),
       alpha(alpha_),
       temperature(temperature_),
       T_ref(T_ref_),
-      attributes(attributes_)
+      domain_attributes(domain_attributes_)
   {}
 
   void AddBilinearFormIntegrators(mfem::BilinearForm& a) const override
@@ -64,18 +64,16 @@ struct BulkThermalStrainTerm : public VectorLinearTerm
 
   void AddLinearFormIntegrators(mfem::LinearForm& b) const override
   {
-    if (attributes.IsEmpty())
+    if (domain_attributes.IsEmpty())
     {
       b.AddDomainIntegrator(
           new ThermalStrainLFIntegrator(lambda, mu, alpha, temperature.X(), T_ref));
     }
     else
     {
-      mfem::Array<int> marker =
-          MakeDomainMarker(*b.FESpace()->GetMesh(), attributes);
       b.AddDomainIntegrator(
           new ThermalStrainLFIntegrator(lambda, mu, alpha, temperature.X(), T_ref),
-          marker);
+          DomainMarker(*b.FESpace()->GetMesh(), domain_attributes));
     }
   }
 
@@ -84,7 +82,7 @@ struct BulkThermalStrainTerm : public VectorLinearTerm
   mfem::Coefficient& alpha;
   const ScalarField& temperature;
   double T_ref;
-  mfem::Array<int> attributes;
+  mfem::Array<int> domain_attributes;
 };
 
 } // namespace gsheet3d

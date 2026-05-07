@@ -54,7 +54,9 @@ endif()
 
 add_library(gsheet3d_lib
   src/app/builders/term_builder.cpp
+  src/app/builders/problem_builder.cpp
   src/app/driver.cpp
+  src/app/io/output_writer.cpp
   src/app/io/yaml_reader.cpp
   src/app/model/term_registry.cpp
   src/app/model/field_registry.cpp
@@ -116,7 +118,7 @@ gsheet3d_enable_sanitizers(gsheet3d_lib)
 
 # ---- Executable ---------------------------------------------------------------
 add_executable(gsheet3d
-  src/app/main.cpp
+  src/app/gsheet3d.cpp
 )
 
 target_link_libraries(gsheet3d PRIVATE gsheet3d_lib)
@@ -124,10 +126,6 @@ target_link_libraries(gsheet3d PRIVATE gsheet3d_lib)
 gsheet3d_set_warnings(gsheet3d)
 gsheet3d_enable_sanitizers(gsheet3d)
 
-# ---- Examples -----------------------------------------------------------------
-if (GSHEET3D_ENABLE_EXAMPLES)
-  # Add example executables here later
-endif()
 
 # ---- Tests --------------------------------------------------------------------
 if (BUILD_TESTING)
@@ -144,7 +142,9 @@ if (BUILD_TESTING)
 
   add_executable(gsheet3d_tests
     tests/unit/test_app_runtime_build.cpp
+    tests/unit/test_app_solve_pumi_sandwich.cpp
     tests/unit/test_app_material_field_pumi_sandwich.cpp
+    tests/unit/test_app_problem_builder_pumi_sandwich.cpp
     tests/unit/test_app_structure_builder_pumi_sandwich.cpp
     tests/unit/test_app_term_build.cpp
     tests/unit/test_app_yaml_config.cpp
@@ -173,6 +173,7 @@ if (BUILD_TESTING)
     tests/unit/test_promoted_interior_boundary_sheet.cpp
     tests/unit/test_pumi_face_attributes.cpp
     tests/unit/test_submesh_vdof_map.cpp
+    tests/unit/test_termbuilder_sandwich.cpp
     ${SCOREC_TESTS}
   )
 
@@ -197,4 +198,17 @@ if (BUILD_TESTING)
 
   include(Catch)
   catch_discover_tests(gsheet3d_tests)
+
+  add_test(
+    NAME app_cli_runs_pumi_sandwich
+    COMMAND
+      $<TARGET_FILE:gsheet3d>
+      run
+      ${CMAKE_CURRENT_SOURCE_DIR}/data/sandwich.yaml
+  )
+
+  set_tests_properties(app_cli_runs_pumi_sandwich
+    PROPERTIES
+      WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+  )
 endif()

@@ -14,22 +14,20 @@ struct SurfaceDiffusionTerm : public ScalarLinearTerm
   {}
 
   SurfaceDiffusionTerm(mfem::Coefficient& kappa_,
-                       const mfem::Array<int>& attributes_)
+                       const mfem::Array<int>& domain_attributes_)
     : kappa(kappa_),
-      attributes(attributes_)
+      domain_attributes(domain_attributes_)
   {}
 
   void AddBilinearFormIntegrators(mfem::BilinearForm& a) const
   {
-    if (attributes.IsEmpty())
+    if (domain_attributes.IsEmpty())
     {
       a.AddDomainIntegrator(new mfem::DiffusionIntegrator(kappa));
     }
     else
     {
-      mfem::Array<int> marker =
-          MakeDomainMarker(*a.FESpace()->GetMesh(), attributes);
-      a.AddDomainIntegrator(new mfem::DiffusionIntegrator(kappa), marker);
+      a.AddDomainIntegrator(new mfem::DiffusionIntegrator(kappa),DomainMarker(*a.FESpace()->GetMesh(), domain_attributes));
     }
   }
 
@@ -39,7 +37,7 @@ struct SurfaceDiffusionTerm : public ScalarLinearTerm
   }
 
   mfem::Coefficient& kappa;
-  mfem::Array<int> attributes;
+  mfem::Array<int> domain_attributes;
 };
 
 } // namespace gsheet3d

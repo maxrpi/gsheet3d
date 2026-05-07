@@ -235,9 +235,9 @@ BoundaryConditionType ParseBCType(const std::string& s)
     return BoundaryConditionType::Essential;
   }
 
-  if (s == "neumann")
+  if (s == "natural")
   {
-    return BoundaryConditionType::Neumann;
+    return BoundaryConditionType::Natural;
   }
 
   if (s == "convective")
@@ -376,6 +376,7 @@ RegionConfig ReadRegionConfig(const YAML::Node& node)
   cfg.face = OptionalScalar<std::string>(node, "face");
   cfg.bulk = OptionalScalar<std::string>(node, "bulk");
   cfg.sheet = OptionalScalar<std::string>(node, "sheet");
+  cfg.boundary_attributes = ReadIntVector(node["boundary_attributes"]);
 
   return cfg;
 }
@@ -490,6 +491,7 @@ void ReadStructureConfig(const YAML::Node& problem, ProblemConfig& cfg)
       layer.in_plane_size =
           ReadVec2(RequireNode(layer_node, "in_plane_size"));
       layer.material = RequireScalar<std::string>(layer_node, "material");
+      layer.region_attributes = ReadIntVector(layer_node["region_attributes"]);
 
       cfg.structure.bulk_layers.push_back(layer);
     }

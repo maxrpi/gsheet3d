@@ -9,12 +9,13 @@
 TEST_CASE("YAML app config parses and validates for film-substrate case",
           "[app][yaml][config]")
 {
-  const std::string path = "test_app_config.yaml";
+  const std::string path = "/tmp/test_sandwich.yaml";
 
   std::ofstream out(path);
   out << R"yaml(
 problem:
   name: demo
+
   formulation:
     regime: steady
     time:
@@ -24,6 +25,11 @@ problem:
     body_sources:
       thermal: []
 
+  temperature:
+    initializer: uniform
+    reference_temperature: 0.0
+    T: 1.0
+
   structure:
     type: toast_and_jam
     bulk_layers:
@@ -31,13 +37,16 @@ problem:
         thickness: 0.2
         in_plane_size: { lx: 1.0, ly: 1.0 }
         material: substrate_mat
+
     sheets:
       - id: film
-        placement:
-          face: zmax
         material: film_mat
+        source:
+          type: boundary_face
+          face: zmax
 
   mesh:
+    type: generated_cartesian
     bulk:
       cells:
         nx: 4
@@ -56,7 +65,7 @@ problem:
         parameters: { E: 1000.0, nu: 0.25 }
       bulk_thermoelastic:
         constitutive_model: thermal_strain
-        parameters: { alpha: 1.0e-3, T_ref: 0.0 }
+        parameters: { alpha: 1.0e-3 }
 
     film_mat:
       sheet_mechanical:
@@ -64,13 +73,13 @@ problem:
         parameters: { E: 1000.0, nu: 0.25, thickness: 1.0 }
       sheet_thermoelastic:
         constitutive_model: membrane_thermal_strain
-        parameters: { alpha: 1.0e-3, T_ref: 0.0 }
+        parameters: { alpha: 1.0e-3 }
 
   couplings:
     mechanical:
       - sheet: film
         model: penalty_displacement_continuity
-        parameters: { penalty: 1.0e8 }
+        parameters: { stiffness: 1.0e8 }
 
   boundary_conditions:
     mechanical:
@@ -102,8 +111,18 @@ problem:
       gsheet3d::app::YAMLReader::ReadFile(path);
 
   REQUIRE(cfg.name == "demo");
+  REQUIRE(cfg.temperature.initializer ==
+          gsheet3d::app::TemperatureInitializerType::Uniform);
+  REQUIRE(cfg.temperature.reference_temperature == 0.0);
+  REQUIRE(cfg.temperature.T == 1.0);
+
   REQUIRE(cfg.structure.bulk_layers.size() == 1);
   REQUIRE(cfg.structure.sheets.size() == 1);
+  REQUIRE(cfg.structure.sheets.front().source.type ==
+          gsheet3d::app::SheetSourceType::BoundaryFace);
+  REQUIRE(cfg.structure.sheets.front().source.face.has_value());
+  REQUIRE(*cfg.structure.sheets.front().source.face == "zmax");
+
   REQUIRE(cfg.materials.size() == 2);
 
   REQUIRE_NOTHROW(gsheet3d::app::ConfigValidator::ValidateOrThrow(cfg));

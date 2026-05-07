@@ -10,6 +10,11 @@ SteadyLinearScalarProblem::SteadyLinearScalarProblem(ScalarField& temperature)
 {
 }
 
+void SteadyLinearScalarProblem::SetSolverOptions(const SteadyLinearScalarProblem::SolverOptions& opts)
+{
+  solver_opts_ = opts;
+}
+
 void SteadyLinearScalarProblem::AddTerm(const ScalarLinearTerm& term)
 {
   terms_.push_back(&term);

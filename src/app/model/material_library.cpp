@@ -74,6 +74,12 @@ mfem::Coefficient& MaterialLibrary::MakeBulkAlphaCoefficient(
   return MakeScalarCoefficient(GetBulkAlpha(material_name));
 }
 
+mfem::Coefficient& MaterialLibrary::MakeBulkThermalConductivityCoefficient(
+    const std::string& material_name)
+{
+  return MakeScalarCoefficient(GetBulkThermalConductivity(material_name));
+}
+
 mfem::Coefficient& MaterialLibrary::MakeSheetLambdaCoefficient(
     const std::string& material_name)
 {
@@ -114,6 +120,12 @@ double MaterialLibrary::GetBulkAlpha(const std::string& material_name) const
 {
   const auto& thermo = RequireBulkThermoelastic(material_name);
   return RequireAnyParameter(thermo, material_name, {"alpha", "cte"});
+}
+
+double MaterialLibrary::GetBulkThermalConductivity(const std::string& material_name) const
+{
+  const auto& thermo = RequireBulkThermoelastic(material_name);
+  return RequireAnyParameter(thermo, material_name, {"kappa", "thermal_conductivity"});
 }
 
 double MaterialLibrary::GetSheetYoungsModulus(

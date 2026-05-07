@@ -316,11 +316,13 @@ void ConfigValidator::ValidateBoundaryConditions(const ProblemConfig& config,
 {
   for (const auto& bc : config.boundary_conditions.thermal)
   {
-    if (!bc.region.face && !bc.region.bulk && !bc.region.sheet)
+    if (!bc.region.face && !bc.region.bulk && !bc.region.sheet && bc.region.boundary_attributes.empty())
     {
       errors.push_back(
           "Each thermal boundary condition must specify at least one region selector.");
     }
+    for (const int attr : bc.region.boundary_attributes)
+      if (attr <= 0)  errors.push_back("Boundary condition has nonpositive boundary attribute.");
 
     if (bc.type == BoundaryConditionType::Essential && !bc.value.has_value())
     {
@@ -340,11 +342,14 @@ void ConfigValidator::ValidateBoundaryConditions(const ProblemConfig& config,
 
   for (const auto& bc : config.boundary_conditions.mechanical)
   {
-    if (!bc.region.face && !bc.region.bulk && !bc.region.sheet)
+    if (!bc.region.face && !bc.region.bulk && !bc.region.sheet && bc.region.boundary_attributes.empty())
     {
       errors.push_back(
           "Each mechanical boundary condition must specify at least one region selector.");
     }
+
+    for (const int attr : bc.region.boundary_attributes)
+      if (attr <= 0)  errors.push_back("Boundary condition has nonpositive boundary attribute.");
 
     if (bc.type == BoundaryConditionType::Essential)
     {

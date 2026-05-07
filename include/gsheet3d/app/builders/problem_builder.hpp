@@ -9,6 +9,7 @@ class ProblemBuilder
 {
 public:
   static void BuildSteadyThermoelasticProblem(SimulationContext& ctx);
+  static void BuildSteadyThermalProblem(SimulationContext& ctx);
 
 private:
   static void AddFields(SimulationContext& ctx,
@@ -22,6 +23,15 @@ private:
 
   static void SetSolverOptions(SimulationContext& ctx,
                                SteadyBlockVectorProblem& problem);
+
+  static void AddThermalTerms(SimulationContext& ctx,
+                              SteadyLinearScalarProblem& problem);
+
+  static void AddThermalBCs(SimulationContext& ctx,
+                            SteadyLinearScalarProblem& problem);
+
+  static void SetSolverOptions(SimulationContext& ctx,
+                               SteadyLinearScalarProblem& problem);
 };
 
 } // namespace gsheet3d::app

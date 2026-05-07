@@ -60,7 +60,7 @@ enum class OutputFormat
 enum class BoundaryConditionType
 {
   Essential,
-  Neumann,
+  Natural,
   Convective
 };
 

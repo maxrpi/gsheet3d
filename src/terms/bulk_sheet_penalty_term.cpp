@@ -6,23 +6,15 @@ namespace gsheet3d
 
 BulkSheetPenaltyTerm::BulkSheetPenaltyTerm(const BoundarySheet& sheet,
                                            mfem::Coefficient& penalty)
-  : sheet_(sheet)
-  , trace_map_(sheet)
-  , penalty_(&penalty)
+  : BulkSheetPenaltyTerm(sheet, 0, 1, penalty)
 {
-  MFEM_VERIFY(penalty_ != nullptr, "Penalty coefficient pointer is null.");
 }
 
 BulkSheetPenaltyTerm::BulkSheetPenaltyTerm(const BoundarySheet& sheet,
                                            double penalty)
-  : sheet_(sheet)
-  , trace_map_(sheet)
-  , owned_penalty_(std::make_unique<mfem::ConstantCoefficient>(penalty))
-  , penalty_(owned_penalty_.get())
+  : BulkSheetPenaltyTerm(sheet, 0, 1, penalty)
 {
-  MFEM_VERIFY(penalty_ != nullptr, "Owned penalty coefficient pointer is null.");
 }
-
 
 BulkSheetPenaltyTerm::BulkSheetPenaltyTerm(const BoundarySheet& sheet,
                                            int bulk_field_idx,

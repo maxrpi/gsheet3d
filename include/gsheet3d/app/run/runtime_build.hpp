@@ -53,6 +53,7 @@ public:
     MaterialBuilder::Build(ctx);
     StructureBuilder::Build(ctx);
     FieldBuilder::Build(ctx, field_opts);
+    ProblemBuilder::BuildSteadyThermalProblem(ctx);
     TermBuilder::Build(ctx, term_opts);
     ProblemBuilder::BuildSteadyThermoelasticProblem(ctx);
     return ctx;
