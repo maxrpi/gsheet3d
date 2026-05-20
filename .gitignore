@@ -1,4 +1,6 @@
-build/
-build-debug/
+examples/**
+build/**
+build-debug/**
 *.o
 *.vtk
+.vscode/*

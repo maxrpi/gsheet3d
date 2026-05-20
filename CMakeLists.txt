@@ -57,6 +57,7 @@ add_library(gsheet3d_lib
   src/app/builders/problem_builder.cpp
   src/app/driver.cpp
   src/app/io/output_writer.cpp
+  src/app/io/probe_writer.cpp
   src/app/io/yaml_reader.cpp
   src/app/model/term_registry.cpp
   src/app/model/field_registry.cpp
