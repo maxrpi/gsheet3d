@@ -43,11 +43,11 @@ public:
   FieldRegistry fields;
   TermRegistry terms;
 
-  // Preferred mesh owner for app-built meshes.
+  // preferred mesh owner for app-built meshes.
   std::unique_ptr<TaggedMesh> tagged_bulk_mesh;
 
-  // Legacy/generated-mesh fallback. Keep for now so older builders/tests do not
-  // have to change all at once.
+  // Fallback. Needed for generated cartesian mesh functionality still
+  // ToDo, update everything to TaggedMesh
   std::unique_ptr<mfem::Mesh> bulk_mesh;
   std::unique_ptr<MeshFaceAttributes> bulk_face_attributes;
 

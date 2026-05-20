@@ -18,8 +18,6 @@ std::unique_ptr<mfem::Mesh> LoadSandwichMesh()
   const std::string model_file = "data/sandwich.dmg";
   const std::string mesh_file = "data/sandwich.smb";
 
-  // Adjust this line only if your PUMI loader returns std::unique_ptr<mfem::Mesh>
-  // rather than raw mfem::Mesh*.
   auto ptr = std::unique_ptr<mfem::Mesh>(
       gsheet3d::from_pumi_files(model_file, mesh_file));
   if(ptr != nullptr){

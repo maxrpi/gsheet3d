@@ -129,7 +129,6 @@ mfem::Mesh* from_pumi_files(std::string model_filename,
     gsheet_vertex_numbering = CreateGSheetVertexNumbering(apf_mesh);
   }
 
-  // class PumiMesh is actually an MFEM Mesh subclass!
   mfem::Mesh* mf_mesh = new mfem::PumiMesh(apf_mesh);
 
   if (face_attributes)

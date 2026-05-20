@@ -119,7 +119,7 @@ TEST_CASE("Heated substrate drives coupled sheet displacement",
   REQUIRE(sheet_norm > 0.0);
 
   // --------------------------------------------------------------------------
-  // Coupling check: sheet displacement should track the bulk trace
+  // Coupling check: sheet displacement tracks the bulk trace
   // --------------------------------------------------------------------------
   mfem::GridFunction u_bulk_trace(&u_sheet.FESpace());
   gsheet3d::TransferParentToBoundarySubMesh(*sheet, u_bulk.X(), u_bulk_trace);
@@ -133,10 +133,10 @@ TEST_CASE("Heated substrate drives coupled sheet displacement",
 
   REQUIRE(std::isfinite(trace_mismatch));
 
-  // Penalty coupling is approximate, not exact. Start loose.
+  // Penalty coupling is approximate, not exact.
   REQUIRE(trace_mismatch < 1.0e-2);
 
-  // Optional extra check: the traced bulk field itself is nontrivial.
+  // nontribial trace
   const double trace_norm = u_bulk_trace.Norml2();
   INFO("trace_norm = " << trace_norm);
   REQUIRE(trace_norm > 0.0);
