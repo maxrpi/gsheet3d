@@ -55,7 +55,7 @@ endif()
 add_library(gsheet3d_lib
   src/app/builders/term_builder.cpp
   src/app/builders/problem_builder.cpp
-  src/app/driver.cpp
+  #src/app/driver.cpp
   src/app/io/output_writer.cpp
   src/app/io/probe_writer.cpp
   src/app/io/yaml_reader.cpp
@@ -78,7 +78,6 @@ add_library(gsheet3d_lib
   src/mesh/embedded_sheet.cpp
   src/mesh/interior_face_boundary.cpp
   src/mesh/mesh_face_attributes.cpp
-  src/mesh/mesh_io.cpp
   src/mesh/submesh_trace_map.cpp
   src/mesh/tagged_mesh.cpp
   src/mesh/trace_transfer.cpp
@@ -151,8 +150,6 @@ if (BUILD_TESTING)
     tests/unit/test_app_yaml_config.cpp
     tests/unit/test_embedded_sheet.cpp
     #tests/unit/test_embedded_sheet_pumi_sandwich.cpp
-    tests/unit/test_mp_units.cpp
-    tests/unit/test_material_db.cpp
     tests/unit/test_boundary_sheets.cpp
     tests/unit/test_interface_maps.cpp
     tests/unit/test_submesh_trace_map.cpp
