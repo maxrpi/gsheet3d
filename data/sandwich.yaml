@@ -111,8 +111,8 @@ problem:
       relative_tolerance: 1.0e-8
       absolute_tolerance: 1.0e-8
       max_iterations: 2000
-      print_level: 1
-
+      print_level: 1  
+  
   outputs:
     directory: outputs/graphene_sheet_test
     fields:
@@ -122,5 +122,13 @@ problem:
       mesh: vtk
       fields: vtk
     derived:
-      - graphene_sheet_average
-      - central_box_average
+      - bulk_strain
+      - graphene_sheet_strain
+    probes:
+      - id: graphene_average
+        domain: graphene_sheet
+        quantity: strain
+        region:
+          type: box
+          min: [-20.0, -20.0, -20.0]
+          max: [20.0, 20.0, 20.0]

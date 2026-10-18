@@ -1,4 +1,6 @@
 #include "gsheet3d/app/io/probe_writer.hpp"
+#include "gsheet3d/utilities/sheet_strain.hpp"
+#include <iomanip>
 
 #include <array>
 #include <filesystem>
@@ -250,14 +252,46 @@ ProbeResult AverageBulkStrain(const SimulationContext& ctx,
   return result;
 }
 
+ProbeResult AverageSheetStrain(const SimulationContext& ctx,
+                              const ProbeConfig& probe)
+{
+  const auto& u = ctx.fields.GetVector(probe.domain + "_displacement").X();
+  const auto* fes = u.FESpace();
+  auto* mesh = fes->GetMesh();
+  BoxIndicatorCoefficient indicator(probe.box.min, probe.box.max);
+  ProbeResult result;
+  for (int e = 0; e < mesh->GetNE(); ++e)
+  {
+    auto* trans = mesh->GetElementTransformation(e);
+    const auto& ir = ElementIntegrationRule(*fes->GetFE(e));
+    for (int q = 0; q < ir.GetNPoints(); ++q)
+    {
+      const auto& ip = ir.IntPoint(q);
+      trans->SetIntPoint(&ip);
+      if (indicator.Eval(*trans, ip) == 0.0) continue;
+      const auto eps = gsheet3d::EvaluateSheetStrain(u, e, *trans, ip);
+      const double w = ip.weight * trans->Weight();
+      result.measure += w;
+      ++result.selected_qpts;
+      for (int i = 0; i < kStrainComponents; ++i)
+        result.value[i] += w * eps[i];
+    }
+  }
+  if (!(result.measure > 0.0))
+    throw std::runtime_error("Probe '" + probe.id + "' selected zero sheet area.");
+  for (double& x : result.value) x /= result.measure;
+  return result;
+}
+
 ProbeResult EvaluateProbe(const SimulationContext& ctx,
                           const ProbeConfig& probe)
 {
   if (probe.domain != "bulk")
   {
-    throw std::runtime_error("Probe '" + probe.id +
-                             "' has unsupported domain '" + probe.domain +
-                             "'. Currently only domain: bulk is supported.");
+    for (const auto& sheet : ctx.config.structure.sheets)
+      if (sheet.id == probe.domain && probe.quantity == "strain")
+        return AverageSheetStrain(ctx, probe);
+    throw std::runtime_error("Unsupported sheet strain probe '" + probe.id + "'.");
   }
 
   if (probe.quantity == "temperature")
@@ -277,7 +311,7 @@ ProbeResult EvaluateProbe(const SimulationContext& ctx,
 
 void WriteCSVHeader(std::ofstream& out)
 {
-  out << "id,domain,quantity,measure,n_selected_qpts,volume,"
+  out << "id,domain,quantity,measure,n_selected_qpts,spatial_measure,"
       << "value_0,value_1,value_2,value_3,value_4,value_5\n";
 }
 
@@ -288,7 +322,7 @@ void WriteCSVRow(std::ofstream& out,
   out << probe.id << ","
       << probe.domain << ","
       << probe.quantity << ","
-      << "volume_average" << ","
+      << (probe.domain == "bulk" ? "volume_average" : "area_average") << ","
       << result.selected_qpts << ","
       << result.measure;
 
@@ -321,6 +355,7 @@ void ProbeWriter::Write(const SimulationContext& ctx)
                              filename.string() + "'.");
   }
 
+  out << std::setprecision(17);
   WriteCSVHeader(out);
 
   for (const auto& probe : ctx.config.outputs.probes)

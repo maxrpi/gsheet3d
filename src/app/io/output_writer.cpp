@@ -1,5 +1,6 @@
 #include "gsheet3d/app/io/output_writer.hpp"
 #include "gsheet3d/app/io/probe_writer.hpp"
+#include "gsheet3d/utilities/sheet_strain.hpp"
 
 #include <cmath>
 #include <filesystem>
@@ -272,6 +273,44 @@ void WriteBulkStrainVTK(const SimulationContext& ctx,
                        "bulk_strain");
 }
 
+void WriteSheetStrainVTK(const SimulationContext& ctx,
+                         const std::string& sheet_id,
+                         const std::filesystem::path& out_dir)
+{
+  const auto& u = ctx.fields.GetVector(sheet_id + "_displacement").X();
+  const auto* ufes = u.FESpace();
+  auto* mesh = ufes->GetMesh();
+  mfem::L2_FECollection fec(0, mesh->Dimension());
+  mfem::FiniteElementSpace fes(mesh, &fec, 6);
+  mfem::GridFunction strain(&fes);
+  strain = 0.0;
+  for (int e = 0; e < mesh->GetNE(); ++e)
+  {
+    auto* trans = mesh->GetElementTransformation(e);
+    const auto* fe = ufes->GetFE(e);
+    const auto& ir = mfem::IntRules.Get(fe->GetGeomType(),
+                                       2*fe->GetOrder()+trans->OrderW());
+    mfem::Vector value(6);
+    value = 0.0;
+    double area = 0.0;
+    for (int q = 0; q < ir.GetNPoints(); ++q)
+    {
+      const auto& ip = ir.IntPoint(q);
+      const auto eps = gsheet3d::EvaluateSheetStrain(u, e, *trans, ip);
+      const double w = ip.weight * trans->Weight();
+      area += w;
+      for (int i = 0; i < 6; ++i) value(i) += w * eps[i];
+    }
+    if (!(area > 0.0)) throw std::runtime_error("Degenerate sheet element.");
+    value /= area;
+    mfem::Array<int> vdofs;
+    fes.GetElementVDofs(e, vdofs);
+    strain.SetSubVector(vdofs, value);
+  }
+  const auto name = SanitizeVTKName(sheet_id + "_strain");
+  WriteGridFunctionVTK(strain, out_dir / (name + ".vtk"), name);
+}
+
 void WriteDerivedField(const SimulationContext& ctx,
                        const std::string& derived_name,
                        const std::filesystem::path& out_dir)
@@ -286,6 +325,15 @@ void WriteDerivedField(const SimulationContext& ctx,
   {
     WriteBulkStrainVTK(ctx, out_dir);
     return;
+  }
+
+  for (const auto& sheet : ctx.config.structure.sheets)
+  {
+    if (derived_name == sheet.id + "_strain")
+    {
+      WriteSheetStrainVTK(ctx, sheet.id, out_dir);
+      return;
+    }
   }
 
   std::cerr << "Warning: derived output '" << derived_name

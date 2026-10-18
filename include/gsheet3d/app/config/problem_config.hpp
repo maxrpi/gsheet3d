@@ -299,7 +299,7 @@ struct BoxProbeRegionConfig
 struct ProbeConfig
 {
   std::string id;
-  std::string domain;    // currently only "bulk"
+  std::string domain;    // "bulk" or sheet id
   std::string quantity;  // currently "temperature" or "strain"
   BoxProbeRegionConfig box;
 };
