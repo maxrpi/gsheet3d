@@ -224,12 +224,6 @@ void TermBuilder::BuildCouplingTerms(SimulationContext& ctx, const Options& opts
           "Current TermBuilder only supports penalty displacement continuity.");
     }
 
-    const double stiffness =
-        RequireParameter(coupling.parameters,
-                         "stiffness",
-                         "Mechanical coupling entry for sheet '" +
-                             coupling.sheet + "'");
-
     BoundarySheet& sheet = ctx.RequireBoundarySheet(coupling.sheet);
 
     const std::string name =
@@ -237,11 +231,22 @@ void TermBuilder::BuildCouplingTerms(SimulationContext& ctx, const Options& opts
             ? "bulk_sheet_penalty"
             : "bulk_sheet_penalty:" + coupling.sheet;
 
-    ctx.terms.AddBlockCoupling(
-        name,
-        std::make_unique<gsheet3d::BulkSheetPenaltyTerm>(
-            sheet,
-            stiffness));
+    const std::string context =
+        "Mechanical coupling entry for sheet '" + coupling.sheet + "'";
+    if (coupling.parameters.count("stiffness"))
+    {
+      ctx.terms.AddBlockCoupling(
+          name, std::make_unique<gsheet3d::BulkSheetPenaltyTerm>(
+                    sheet, RequireParameter(coupling.parameters, "stiffness", context)));
+    }
+    else
+    {
+      ctx.terms.AddBlockCoupling(
+          name, std::make_unique<gsheet3d::BulkSheetPenaltyTerm>(
+                    sheet,
+                    RequireParameter(coupling.parameters, "tangential_stiffness", context),
+                    RequireParameter(coupling.parameters, "normal_stiffness", context)));
+    }
   }
 }
 

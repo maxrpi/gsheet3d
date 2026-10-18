@@ -122,10 +122,18 @@ double MaterialLibrary::GetBulkAlpha(const std::string& material_name) const
   return RequireAnyParameter(thermo, material_name, {"alpha", "cte"});
 }
 
-double MaterialLibrary::GetBulkThermalConductivity(const std::string& material_name) const
+double MaterialLibrary::GetBulkThermalConductivity(
+    const std::string& material_name) const
 {
-  const auto& thermo = RequireBulkThermoelastic(material_name);
-  return RequireAnyParameter(thermo, material_name, {"kappa", "thermal_conductivity"});
+  const auto& mat = GetMaterial(material_name);
+  if (!mat.bulk_thermal)
+  {
+    throw std::runtime_error("Material '" + material_name +
+                             "' is missing bulk_thermal.");
+  }
+
+  return RequireAnyParameter(*mat.bulk_thermal, material_name,
+                             {"kappa", "thermal_conductivity"});
 }
 
 double MaterialLibrary::GetSheetYoungsModulus(

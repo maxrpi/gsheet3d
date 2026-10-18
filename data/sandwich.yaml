@@ -49,6 +49,11 @@ problem:
           youngs_modulus: 70.0e9
           poisson_ratio: 0.17
 
+      bulk_thermal:
+        constitutive_model: isotropic
+        parameters:
+          kappa: 1.4
+
       bulk_thermoelastic:
         constitutive_model: isotropic_thermal_expansion
         parameters:
@@ -60,6 +65,11 @@ problem:
         parameters:
           youngs_modulus: 80.0e9
           poisson_ratio: 0.20
+
+      bulk_thermal:
+        constitutive_model: isotropic
+        parameters:
+          kappa: 5.0
 
       bulk_thermoelastic:
         constitutive_model: isotropic_thermal_expansion

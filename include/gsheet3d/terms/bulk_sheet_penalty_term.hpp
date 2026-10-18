@@ -30,6 +30,10 @@ public:
   BulkSheetPenaltyTerm(const BoundarySheet& sheet,
                        double penalty);
 
+  BulkSheetPenaltyTerm(const BoundarySheet& sheet,
+                       double tangential_stiffness,
+                       double normal_stiffness);
+
   // Indexed constructors for SteadyBlockVectorProblem use
   BulkSheetPenaltyTerm(const BoundarySheet& sheet,
                        int bulk_field_idx,
@@ -58,7 +62,6 @@ private:
   void AssembleLocalVectorMass(const mfem::FiniteElement& fe,
                                mfem::ElementTransformation& Tr,
                                int vdim,
-                               mfem::Ordering::Type ordering,
                                mfem::DenseMatrix& elmat) const;
 
   const BoundarySheet& sheet_;
@@ -69,6 +72,7 @@ private:
 
   std::unique_ptr<mfem::ConstantCoefficient> owned_penalty_;
   mfem::Coefficient* penalty_ = nullptr;
+  std::unique_ptr<mfem::ConstantCoefficient> owned_normal_penalty_;
 };
 
 } // namespace gsheet3d

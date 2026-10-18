@@ -459,7 +459,19 @@ couplings:
 | `model` | string | yes | Supported parsed value: `penalty_displacement_continuity`. |
 | `parameters` | map[string, number] | no | Coupling parameters, such as penalty stiffness. |
 
-The current mechanical interface model is penalty-based. Larger stiffness enforces closer displacement agreement between the bulk trace and the sheet; smaller stiffness allows more relative displacement.
+The mechanical interface model is penalty-based. Specify either `stiffness` (isotropic) or both `tangential_stiffness` and `normal_stiffness`:
+
+```yaml
+couplings:
+  mechanical:
+    - sheet: graphene
+      model: penalty_displacement_continuity
+      parameters:
+        tangential_stiffness: 1.0e10
+        normal_stiffness: 1.0e12
+```
+
+All stiffnesses must be finite and strictly positive, in units of traction per displacement. The directional model uses the local sheet normal and is linear and reversible; it does not model friction, damage, or unilateral contact. Equal normal and tangential stiffnesses recover the isotropic model.
 
 ---
 

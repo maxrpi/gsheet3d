@@ -1,6 +1,8 @@
 #include "gsheet3d/fields/fields.hpp" 
 #include "gsheet3d/terms/bulk_sheet_penalty_term.hpp"
 
+#include <cmath>
+
 namespace gsheet3d
 {
 
@@ -44,10 +46,21 @@ BulkSheetPenaltyTerm::BulkSheetPenaltyTerm(const BoundarySheet& sheet,
 }
 
 
+BulkSheetPenaltyTerm::BulkSheetPenaltyTerm(const BoundarySheet& sheet,
+                                           double tangential_stiffness,
+                                           double normal_stiffness)
+  : BulkSheetPenaltyTerm(sheet, tangential_stiffness)
+{
+  MFEM_VERIFY(std::isfinite(tangential_stiffness) && tangential_stiffness > 0.0 &&
+              std::isfinite(normal_stiffness) && normal_stiffness > 0.0,
+              "Interface stiffnesses must be finite and positive.");
+  owned_normal_penalty_ =
+      std::make_unique<mfem::ConstantCoefficient>(normal_stiffness);
+}
+
 void BulkSheetPenaltyTerm::AssembleLocalVectorMass(const mfem::FiniteElement& fe,
                                                    mfem::ElementTransformation& Tr,
                                                    int vdim,
-                                                   mfem::Ordering::Type ordering,
                                                    mfem::DenseMatrix& elmat) const
 {
   MFEM_VERIFY(penalty_ != nullptr, "Penalty coefficient is null.");
@@ -60,21 +73,22 @@ void BulkSheetPenaltyTerm::AssembleLocalVectorMass(const mfem::FiniteElement& fe
 
   mfem::Vector shape(ndof);
 
-  const int int_order = 2 * fe.GetOrder();
+  const int int_order = 2 * fe.GetOrder() + Tr.OrderW();
   const mfem::IntegrationRule& ir =
       mfem::IntRules.Get(fe.GetGeomType(), int_order);
 
-  auto local_index = [ndof, vdim, ordering](int dof, int comp) -> int
+  // MFEM element VDof arrays are component-major.
+  auto local_index = [ndof](int dof, int comp) -> int
   {
-    if (ordering == mfem::Ordering::byNODES)
-    {
-      return dof * vdim + comp;
-    }
-    else
-    {
-      return comp * ndof + dof;
-    }
+    return comp * ndof + dof;
   };
+
+  mfem::Vector normal(3);
+  if (owned_normal_penalty_)
+  {
+    MFEM_VERIFY(vdim == 3 && fe.GetDim() == 2 && Tr.GetSpaceDim() == 3,
+                "Directional interface stiffness requires a surface in 3D.");
+  }
 
   for (int q = 0; q < ir.GetNPoints(); ++q)
   {
@@ -83,7 +97,17 @@ void BulkSheetPenaltyTerm::AssembleLocalVectorMass(const mfem::FiniteElement& fe
 
     fe.CalcShape(ip, shape);
 
-    const double w = ip.weight * Tr.Weight() * penalty_->Eval(Tr, ip);
+    const double w = ip.weight * Tr.Weight();
+    const double kt = penalty_->Eval(Tr, ip);
+    double kn = kt;
+    if (owned_normal_penalty_)
+    {
+      kn = owned_normal_penalty_->Eval(Tr, ip);
+      mfem::CalcOrtho(Tr.Jacobian(), normal);
+      const double norm = normal.Norml2();
+      MFEM_VERIFY(norm > 0.0, "Degenerate interface element.");
+      normal /= norm;
+    }
 
     for (int a = 0; a < ndof; ++a)
     {
@@ -94,8 +118,15 @@ void BulkSheetPenaltyTerm::AssembleLocalVectorMass(const mfem::FiniteElement& fe
         for (int c = 0; c < vdim; ++c)
         {
           const int ia = local_index(a, c);
-          const int ib = local_index(b, c);
-          elmat(ia, ib) += mab;
+          for (int d = 0; d < vdim; ++d)
+          {
+            double stiffness = c == d ? kt : 0.0;
+            if (owned_normal_penalty_)
+            {
+              stiffness += (kn - kt) * normal(c) * normal(d);
+            }
+            elmat(ia, local_index(b, d)) += mab * stiffness;
+          }
         }
       }
     }
@@ -125,7 +156,6 @@ void BulkSheetPenaltyTerm::Assemble(const mfem::FiniteElementSpace& parent_fes,
               "BulkSheetPenaltyTerm currently assumes a continuous parent FE space.");
 
   const int vdim = sheet_fes.GetVDim();
-  const mfem::Ordering::Type ordering = sheet_fes.GetOrdering();
 
   mfem::Array<int> sheet_vdofs;
   mfem::Array<int> parent_vdofs;
@@ -147,7 +177,7 @@ void BulkSheetPenaltyTerm::Assemble(const mfem::FiniteElementSpace& parent_fes,
     MFEM_VERIFY(sheet_vdofs.Size() == fe.GetDof() * vdim,
                 "Unexpected local vector vdof count for sheet element.");
 
-    AssembleLocalVectorMass(fe, Tr, vdim, ordering, elmat);
+    AssembleLocalVectorMass(fe, Tr, vdim, elmat);
 
     neg_elmat = elmat;
     neg_elmat *= -1.0;

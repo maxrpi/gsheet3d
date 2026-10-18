@@ -1,6 +1,7 @@
 #include "gsheet3d/app/io/config_validation.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <set>
 #include <sstream>
 #include <unordered_set>
@@ -294,18 +295,22 @@ void ConfigValidator::ValidateCouplings(const ProblemConfig& config,
 
     if (entry.model == CouplingModel::PenaltyDisplacementContinuity)
     {
-      auto it = entry.parameters.find("stiffness");
-      if (it == entry.parameters.end())
+      const auto& p = entry.parameters;
+      const bool scalar = p.count("stiffness") != 0;
+      const bool tangent = p.count("tangential_stiffness") != 0;
+      const bool normal = p.count("normal_stiffness") != 0;
+      const std::string context = "Mechanical coupling for sheet '" + entry.sheet + "'";
+      if (!(scalar && !tangent && !normal) && !(!scalar && tangent && normal))
       {
-        errors.push_back(
-            "Mechanical coupling for sheet '" + entry.sheet +
-            "' requires parameter 'stiffness'.");
+        errors.push_back(context + " requires stiffness or both tangential_stiffness and normal_stiffness.");
       }
-      else if (!IsPositive(it->second))
+      for (const char* key : {"stiffness", "tangential_stiffness", "normal_stiffness"})
       {
-        errors.push_back(
-            "Mechanical coupling for sheet '" + entry.sheet +
-            "' requires positive parameter 'stiffness'.");
+        const auto it = p.find(key);
+        if (it != p.end() && (!std::isfinite(it->second) || !IsPositive(it->second)))
+        {
+          errors.push_back(context + " requires finite positive parameter '" + key + "'.");
+        }
       }
     }
   }

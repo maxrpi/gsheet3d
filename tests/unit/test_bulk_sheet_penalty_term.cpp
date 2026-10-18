@@ -267,3 +267,47 @@ TEST_CASE("BulkSheetPenaltyTerm gives positive energy for nonzero displacement j
 
   REQUIRE(E_total > 0.0);
 }
+TEST_CASE("BulkSheetPenaltyTerm resolves normal and tangential jump energy",
+          "[terms][bulk-sheet][penalty][energy]")
+{
+  auto mesh = mfem::Mesh::MakeCartesian3D(2, 2, 1,
+                                         mfem::Element::HEXAHEDRON,
+                                         2.0, 3.0, 1.0);
+  auto planes = find_cartesian_boundary_planes(mesh);
+  auto sheet = MakeBoundarySheet(mesh, planes.zmax.attrs);
+  REQUIRE(sheet);
+  VectorField bulk("bulk", mesh, 1);
+  VectorField film("film", sheet->Mesh(), 1);
+
+  auto energy = [&](BulkSheetPenaltyTerm& term, int component)
+  {
+    const int nb = bulk.FESpace().GetVSize();
+    const int ns = film.FESpace().GetVSize();
+    mfem::SparseMatrix bb(nb, nb), bs(nb, ns), sb(ns, nb), ss(ns, ns);
+    term.Assemble(bulk.FESpace(), film.FESpace(), bb, bs, sb, ss);
+    bb.Finalize();
+    bs.Finalize();
+    sb.Finalize();
+    ss.Finalize();
+    mfem::VectorFunctionCoefficient jump(3, [component](const mfem::Vector&,
+                                                        mfem::Vector& u)
+    {
+      u.SetSize(3);
+      u = 0.0;
+      u(component) = 1.0;
+    });
+    film.X().ProjectCoefficient(jump);
+    return QuadForm(ss, film.X());
+  };
+
+  BulkSheetPenaltyTerm directional(*sheet, 2.0, 7.0);
+  BulkSheetPenaltyTerm isotropic(*sheet, 2.0);
+  BulkSheetPenaltyTerm equal(*sheet, 2.0, 2.0);
+  CHECK(std::abs(energy(directional, 0) - 12.0) < 1.0e-10);
+  CHECK(std::abs(energy(directional, 1) - 12.0) < 1.0e-10);
+  CHECK(std::abs(energy(directional, 2) - 42.0) < 1.0e-10);
+  for (int c = 0; c < 3; ++c)
+  {
+    CHECK(std::abs(energy(equal, c) - energy(isotropic, c)) < 1.0e-10);
+  }
+}
