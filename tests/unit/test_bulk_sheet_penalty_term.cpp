@@ -9,7 +9,31 @@
 #include "gsheet3d/terms/bulk_sheet_penalty_term.hpp"
 #include "gsheet3d/mesh/trace_transfer.hpp"
 
+#include "gsheet3d/utilities/interface_diagnostics.hpp"
+
 using namespace gsheet3d;
+
+TEST_CASE("Interface diagnostics resolve rotated normal and tangential jump",
+          "[terms][bulk-sheet][diagnostics]")
+{
+  mfem::Vector jump(3), normal(3);
+  jump(0) = 3.0; jump(1) = 1.0; jump(2) = 2.0;
+  normal(0) = 1.0; normal(1) = 1.0; normal(2) = 0.0;
+  const auto d = EvaluateInterfaceDiagnostics(jump, normal, 2.0, 7.0);
+  CHECK(std::abs(d.normal_jump - 2.0*std::sqrt(2.0)) < 1.0e-12);
+  CHECK(std::abs(d.tangential_jump - std::sqrt(6.0)) < 1.0e-12);
+  CHECK(std::abs(d.traction(0) - 16.0) < 1.0e-12);
+  CHECK(std::abs(d.traction(1) - 12.0) < 1.0e-12);
+  CHECK(std::abs(d.traction(2) - 4.0) < 1.0e-12);
+  CHECK(std::abs(d.energy_density - 34.0) < 1.0e-12);
+  normal *= -1.0;
+  const auto reversed = EvaluateInterfaceDiagnostics(jump, normal, 2.0, 7.0);
+  CHECK(std::abs(reversed.normal_jump + d.normal_jump) < 1.0e-12);
+  CHECK(std::abs(reversed.normal_traction + d.normal_traction) < 1.0e-12);
+  CHECK(std::abs(reversed.energy_density - d.energy_density) < 1.0e-12);
+  for (int i = 0; i < 3; ++i)
+    CHECK(std::abs(reversed.traction(i) - d.traction(i)) < 1.0e-12);
+}
 
 namespace
 {

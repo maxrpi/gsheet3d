@@ -2,6 +2,9 @@
 #include "gsheet3d/app/io/probe_writer.hpp"
 #include "gsheet3d/utilities/sheet_strain.hpp"
 
+#include "gsheet3d/utilities/interface_diagnostics.hpp"
+#include "gsheet3d/mesh/trace_transfer.hpp"
+
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -311,6 +314,109 @@ void WriteSheetStrainVTK(const SimulationContext& ctx,
   WriteGridFunctionVTK(strain, out_dir / (name + ".vtk"), name);
 }
 
+void WriteInterfaceDiagnosticsVTK(const SimulationContext& ctx,
+                                  const std::string& sheet_id,
+                                  const std::filesystem::path& out_dir)
+{
+  const auto& sheet = ctx.RequireBoundarySheet(sheet_id);
+  const auto& u = ctx.fields.GetVector(sheet_id + "_displacement").X();
+  const auto& bulk_u = ctx.fields.GetVector("bulk_displacement").X();
+  auto* ufes = const_cast<mfem::FiniteElementSpace*>(u.FESpace());
+  auto* mesh = ufes->GetMesh();
+  if (mesh->Dimension() != 2 || mesh->SpaceDimension() != 3 ||
+      ufes->GetVDim() != 3)
+  {
+    throw std::runtime_error("Interface diagnostics require a surface in 3D.");
+  }
+
+  double kt = 0.0, kn = 0.0;
+  int matches = 0;
+  for (const auto& coupling : ctx.config.couplings.mechanical)
+  {
+    if (coupling.sheet != sheet_id) continue;
+    if (coupling.model != CouplingModel::PenaltyDisplacementContinuity)
+      throw std::runtime_error("Unsupported interface diagnostic model.");
+    const auto& p = coupling.parameters;
+    if (p.count("stiffness"))
+    {
+      kt += p.at("stiffness");
+      kn += p.at("stiffness");
+    }
+    else
+    {
+      kt += p.at("tangential_stiffness");
+      kn += p.at("normal_stiffness");
+    }
+    ++matches;
+  }
+  if (matches != 1)
+    throw std::runtime_error("Interface diagnostics require exactly one mechanical coupling for '" + sheet_id + "'.");
+
+  mfem::GridFunction jump(ufes);
+  UpdateBoundarySubMeshFieldFromParentDofs(sheet, bulk_u, jump);
+  jump -= u;
+
+  mfem::L2_FECollection fec(0, mesh->Dimension());
+  mfem::FiniteElementSpace scalar_fes(mesh, &fec);
+  mfem::FiniteElementSpace vector_fes(mesh, &fec, 3);
+  mfem::GridFunction traction(&vector_fes);
+  mfem::GridFunction normal_jump(&scalar_fes), tangential_jump(&scalar_fes);
+  mfem::GridFunction normal_traction(&scalar_fes), tangential_traction(&scalar_fes);
+  mfem::GridFunction energy(&scalar_fes);
+  for (int e = 0; e < mesh->GetNE(); ++e)
+  {
+    auto* trans = mesh->GetElementTransformation(e);
+    const auto* fe = ufes->GetFE(e);
+    const auto& ir = mfem::IntRules.Get(fe->GetGeomType(),
+                                       2*fe->GetOrder()+trans->OrderW());
+    mfem::Vector t(3), delta(3), n(3);
+    t = 0.0;
+    double area = 0.0, dn = 0.0, dt = 0.0, tn = 0.0, tt = 0.0, en = 0.0;
+    for (int q = 0; q < ir.GetNPoints(); ++q)
+    {
+      const auto& ip = ir.IntPoint(q);
+      trans->SetIntPoint(&ip);
+      jump.GetVectorValue(e, ip, delta);
+      trans->SetIntPoint(&ip);
+      mfem::CalcOrtho(trans->Jacobian(), n);
+      const auto d = gsheet3d::EvaluateInterfaceDiagnostics(delta, n, kt, kn);
+      const double w = ip.weight * trans->Weight();
+      area += w;
+      t.Add(w, d.traction);
+      dn += w * d.normal_jump;
+      dt += w * d.tangential_jump;
+      tn += w * d.normal_traction;
+      tt += w * d.tangential_traction;
+      en += w * d.energy_density;
+    }
+    if (!(area > 0.0)) throw std::runtime_error("Degenerate interface element.");
+    mfem::Array<int> vdofs, dofs;
+    vector_fes.GetElementVDofs(e, vdofs);
+    scalar_fes.GetElementDofs(e, dofs);
+    MFEM_VERIFY(dofs.Size() == 1, "Expected one DG0 scalar DOF.");
+    t /= area;
+    traction.SetSubVector(vdofs, t);
+    normal_jump(dofs[0]) = dn / area;
+    tangential_jump(dofs[0]) = dt / area;
+    normal_traction(dofs[0]) = tn / area;
+    tangential_traction(dofs[0]) = tt / area;
+    energy(dofs[0]) = en / area;
+  }
+
+  const auto write = [&](const mfem::GridFunction& gf, const std::string& suffix)
+  {
+    const auto name = SanitizeVTKName(sheet_id + "_interface_" + suffix);
+    WriteGridFunctionVTK(gf, out_dir / (name + ".vtk"), name);
+  };
+  write(jump, "jump");
+  write(traction, "traction");
+  write(normal_jump, "normal_jump");
+  write(tangential_jump, "tangential_jump");
+  write(normal_traction, "normal_traction");
+  write(tangential_traction, "tangential_traction");
+  write(energy, "energy_density");
+}
+
 void WriteDerivedField(const SimulationContext& ctx,
                        const std::string& derived_name,
                        const std::filesystem::path& out_dir)
@@ -329,6 +435,11 @@ void WriteDerivedField(const SimulationContext& ctx,
 
   for (const auto& sheet : ctx.config.structure.sheets)
   {
+    if (derived_name == sheet.id + "_interface_diagnostics")
+    {
+      WriteInterfaceDiagnosticsVTK(ctx, sheet.id, out_dir);
+      return;
+    }
     if (derived_name == sheet.id + "_strain")
     {
       WriteSheetStrainVTK(ctx, sheet.id, out_dir);

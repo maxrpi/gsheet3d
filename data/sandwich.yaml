@@ -94,7 +94,8 @@ problem:
       - sheet: graphene_sheet
         model: penalty_displacement_continuity
         parameters:
-          stiffness: 1.0e15
+          tangential_stiffness: 1.0e12
+          normal_stiffness: 1.0e15
 
   boundary_conditions:
     mechanical:
@@ -124,6 +125,7 @@ problem:
     derived:
       - bulk_strain
       - graphene_sheet_strain
+      - graphene_sheet_interface_diagnostics
     probes:
       - id: graphene_average
         domain: graphene_sheet
